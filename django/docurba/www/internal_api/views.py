@@ -5,7 +5,8 @@ import supabase_auth.errors as supabase_errors
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import models
-from rest_framework import generics, status, viewsets
+from rest_framework import generics, pagination, status, viewsets
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from sendgrid_backend.mail import HTTPError
 
@@ -21,11 +22,18 @@ from docurba.www.internal_api import serializers as core_serializers
 logger = logging.getLogger(__name__)
 
 
+class StandardPagination(PageNumberPagination):
+    page_size = 100
+    page_size_query_param = 'page_size'
+    max_page_size = 1000
+
+
 class CollectiviteViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
     """Collectivités en base."""
 
     serializer_class = core_serializers.CollectiviteSerializer
     filterset_class = custom_filters.CollectiviteFilter
+    pagination_class = StandardPagination
 
     def get_serializer_context(self) -> dict:
         context = super().get_serializer_context()
