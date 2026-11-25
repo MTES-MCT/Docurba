@@ -8,12 +8,12 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
-from rest_framework.decorators import action
 from rest_framework.response import Response
 from sendgrid_backend.mail import HTTPError
 
 from docurba.api.auth import SupabaseAuthentication
 from docurba.api.permissions import IsVerified
+from docurba.core import enums as core_enums
 from docurba.core import models as core_models
 from docurba.users import models as users_models
 from docurba.utils.api.views import PublicAPIView
@@ -127,14 +127,83 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance: core_models.Event) -> None:
         instance.archive(archived_by=self.request.user.profile)
         instance.save()
+        self._synchronize_status(instance.procedure)
 
     def perform_create(self, serializer: core_serializers.EventSerializer) -> None:
         serializer.save(
             profile=self.request.user.profile, created_by=self.request.user.profile
         )
+        self._synchronize_status(serializer.validated_data["procedure"])
 
     def perform_update(self, serializer: core_serializers.EventSerializer) -> None:
         serializer.save(profile=self.request.user.profile)
+        self._synchronize_status(serializer.instance.procedure)
+
+    def _synchronize_status(self, procedure: core_models.Procedure) -> None:
+        date_pivot = end_of_day(timezone.localdate())
+        # See Procedure.compute_status
+        models.prefetch_related_objects(
+            [procedure],
+            models.Prefetch(
+                "event_set", queryset=core_models.Event.objects.filter_impactful()
+            ),
+        )
+        old_status = procedure.status
+        new_status = procedure.compute_status(date_pivot=date_pivot)
+        if new_status == old_status:
+            return
+
+        procedure.status = new_status
+        procedure.save(update_fields=["status"], update_denormalized_fields=False)
+
+        if core_enums.ProcedureStatusChoices.OPPOSABLE in [old_status, new_status]:
+            self._sync_commune_procedure_opposability(procedure, date_pivot)
+
+    def _sync_commune_procedure_opposability(
+        self, procedure: core_models.Procedure, date_pivot: datetime
+    ) -> None:
+        # Update the opposable flag on every perimetre line of this
+        # procedure's communes, following the commune-level view of
+        # opposability.
+        communes = (
+            core_models.Commune.objects.filter(procedures_through__procedure=procedure)
+            .distinct()
+            .prefetch_related(
+                models.Prefetch(
+                    "procedures_through",
+                    queryset=core_models.CommuneProcedure.objects.select_related(
+                        "procedure"
+                    ).prefetch_related(
+                        models.Prefetch(
+                            "procedure__event_set",
+                            queryset=core_models.Event.objects.filter_impactful(
+                                date_pivot=date_pivot
+                            ),
+                        )
+                    ),
+                )
+            )
+        )
+
+        perimetre_lines_to_update = []
+        for commune in communes:
+            opposable_line_ids = {
+                line.id
+                for line in core_models.CommuneProcedure.get_opposables_for_commune(
+                    commune, date_pivot=date_pivot
+                )
+            }
+            for perimetre_line in commune.procedures_through.all():
+                opposable = perimetre_line.id in opposable_line_ids
+                if perimetre_line.opposable == opposable:
+                    continue
+                perimetre_line.opposable = opposable
+                perimetre_lines_to_update.append(perimetre_line)
+
+        if perimetre_lines_to_update:
+            core_models.CommuneProcedure.objects.bulk_update(
+                perimetre_lines_to_update, ["opposable"], batch_size=1000
+            )
 
 
 class UserMustUpdatePasswordView(PublicAPIView, generics.GenericAPIView):
@@ -215,7 +284,7 @@ class ProcedureViewSet(viewsets.ModelViewSet):
                     )
                 )
             )
-        queryset = (
+        return (
             procedures_qs.defer(None)
             .with_events()
             .with_collectivite_porteuse_communes_adherentes_count()
@@ -242,79 +311,6 @@ class ProcedureViewSet(viewsets.ModelViewSet):
             )
             .order_by("pk")
         )
-        if self.action == "synchronize_status":
-            queryset = procedures_qs.prefetch_related(
-                models.Prefetch(
-                    "perimetre",
-                    core_models.Commune.objects.select_related(
-                        "departement",
-                        "departement__region",
-                        "intercommunalite",
-                    ),
-                ),
-                models.Prefetch(
-                    "event_set",
-                    queryset=core_models.Event.objects.filter_impactful(),
-                ),
-            )
-        return queryset
-
-    @action(detail=True, methods=["post"], url_path="synchronize-status")
-    def synchronize_status(
-        self, _request: Request, *_args: list, **_kwargs: dict
-    ) -> Response:
-        date_pivot = end_of_day(timezone.localdate())
-        procedure = self.get_object()
-        procedure.status = procedure.compute_status(date_pivot=date_pivot)
-        procedure.save(update_fields=["status"])
-        self._synchronize_opposability(procedure, date_pivot=date_pivot)
-        return Response({"status": procedure.status})
-
-    def _synchronize_opposability(
-        self, procedure: core_models.Procedure, date_pivot: datetime
-    ) -> None:
-        # Update the opposable flag on every perimetre line of this
-        # procedure's communes, following the commune-level view of
-        # opposability.
-        communes = (
-            core_models.Commune.objects.filter(procedures_through__procedure=procedure)
-            .distinct()
-            .prefetch_related(
-                models.Prefetch(
-                    "procedures_through",
-                    queryset=core_models.CommuneProcedure.objects.select_related(
-                        "procedure"
-                    ).prefetch_related(
-                        models.Prefetch(
-                            "procedure__event_set",
-                            queryset=core_models.Event.objects.filter_impactful(
-                                date_pivot=date_pivot
-                            ),
-                        )
-                    ),
-                )
-            )
-        )
-
-        perimetre_lines_to_update = []
-        for commune in communes:
-            opposable_line_ids = {
-                line.id
-                for line in core_models.CommuneProcedure.get_opposables_for_commune(
-                    commune, date_pivot=date_pivot
-                )
-            }
-            for perimetre_line in commune.procedures_through.all():
-                opposable = perimetre_line.id in opposable_line_ids
-                if perimetre_line.opposable == opposable:
-                    continue
-                perimetre_line.opposable = opposable
-                perimetre_lines_to_update.append(perimetre_line)
-
-        if perimetre_lines_to_update:
-            core_models.CommuneProcedure.objects.bulk_update(
-                perimetre_lines_to_update, ["opposable"], batch_size=1000
-            )
 
     def update(self) -> Response:
         return NotImplementedError
