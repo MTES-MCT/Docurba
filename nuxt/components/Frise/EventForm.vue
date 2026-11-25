@@ -232,7 +232,6 @@ export default {
         }
         this.attachements = savedEvent.attachements
         await this.saveAttachements()
-        await this.$procedure.updateStatus(this.procedure)
 
         if (this.overrideHuwartField) {
           await this.$supabase.from('procedures').update({
@@ -261,7 +260,6 @@ export default {
     async archiveEvent () {
       this.saveAttachements()
       await this.$djangoApi.delete(`/api-internes/evenements/${this.eventId}/`)
-      await this.$procedure.updateStatus(this.procedure)
       this.$router.push({ name: 'frise-procedureId', params: { procedureId: this.procedure.id }, query: this.$route.query })
     }
   }
