@@ -17,6 +17,11 @@ from docurba.users.models import Profile
 from tests.users.factories import ProfileFactory
 
 
+@pytest.fixture
+def use_system_profiles(settings) -> None:  # noqa: ANN001
+    settings.SYSTEM_PROFILE_IDS = ["1cd65b57-8888-4aa5-8d19-5e1baf8d6f09"]
+
+
 class SupabaseApiTestClient(APIClient):
     def request(self, **kwargs: dict) -> WSGIRequest:
         kwargs["HTTP_SUPABASE-AUTHORIZATION"] = "test-token"
