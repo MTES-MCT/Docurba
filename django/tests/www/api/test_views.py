@@ -528,7 +528,8 @@ class TestAPICommunes:
         params = {
             "base_doc_type": core_enums.BaseDocumentType.PLU,
             "collectivite_porteuse_id": "123456789",
-            "with_perimetre": [expected_commune],
+            "with_perimetre": True,
+            "with_perimetre__list": [expected_commune],
             "with_event": True,
         }
 

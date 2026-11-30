@@ -3050,7 +3050,8 @@ class TestCommune:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse_id="12345",
-            with_perimetre=[commune],
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
@@ -3069,7 +3070,8 @@ class TestCommune:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse_id="54321",
-            with_perimetre=[commune],
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
         commune = core_models.Commune.objects.with_procedures_principales().first()
@@ -3082,7 +3084,8 @@ class TestCommune:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse_id="123456789",
-            with_perimetre=[commune],
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
@@ -3101,7 +3104,8 @@ class TestCommune:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse_id="987654321",
-            with_perimetre=[commune],
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
         commune = core_models.Commune.objects.with_procedures_principales().first()
