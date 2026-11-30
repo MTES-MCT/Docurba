@@ -82,7 +82,17 @@
   margin-bottom: 10pt;
 }
 .du-pdf table {
+  border-collapse: collapse;
   margin-bottom: 10pt;
+  overflow: hidden;
+  table-layout: fixed;
+  width: 100%;
+}
+.du-pdf td,
+.du-pdf th {
+  border: 1px solid #ced4da;
+  padding: 3px 5px;
+  vertical-align: top;
 }
 .du-pdf th {
   background-color: #f1f3f5;
