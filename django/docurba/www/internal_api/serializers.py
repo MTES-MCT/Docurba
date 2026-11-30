@@ -275,8 +275,7 @@ class EventSerializer(EventAttachementMixin, serializers.ModelSerializer):
 
     def get_fields(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN201
         fields = super().get_fields(*args, **kwargs)
-        action = self.context["view"].action
-        if action == "create":
+        if "view" in self.context and self.context["view"].action == "create":
             fields["procedureId"].read_only = False
             fields["procedureId"].queryset = Procedure.objects.all()
         return fields
@@ -287,6 +286,24 @@ class EventSerializer(EventAttachementMixin, serializers.ModelSerializer):
             if profile:
                 return can_profile_edit_event(profile, event)
         return False
+
+
+class ProcedureEventSerializer(serializers.ModelSerializer):
+    dateEvenement = serializers.DateTimeField(source="date_evenement")
+    name = serializers.CharField(
+        source="type", read_only=True
+    )  # TODO: Use Event.name property instead when refactoring django statut  # noqa: FIX002
+
+    class Meta:
+        model = Event
+        read_only_fields = [
+            "id",
+            "dateEvenement",
+            "name",
+        ]
+        fields = [
+            *read_only_fields,
+        ]
 
 
 class ProcedureTopicSerializer(serializers.ModelSerializer):
@@ -458,7 +475,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
     lastEvent = serializers.SerializerMethodField(
         read_only=True, required=False, allow_null=True
     )
-    lastImpactfulEvent = EventSerializer(
+    lastImpactfulEvent = ProcedureEventSerializer(
         read_only=True,
         required=False,
         allow_null=True,
@@ -561,13 +578,13 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
     def get_lastEvent(self, obj) -> str | None:  # noqa: ANN001, N802
         # events are ordered antechronologically.
-        instance = None
         if getattr(obj, "events_prefetched", None):
             instance = obj.events_prefetched[0]
-        serializer = EventSerializer(
-            read_only=True, required=False, allow_null=True, instance=instance
-        )
-        return serializer.data
+            serializer = ProcedureEventSerializer(
+                read_only=True, required=False, allow_null=True, instance=instance
+            )
+            return serializer.data
+        return None
 
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username

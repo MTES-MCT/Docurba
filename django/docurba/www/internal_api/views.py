@@ -286,7 +286,7 @@ class ProcedureViewSet(viewsets.ModelViewSet):
             )
         return (
             procedures_qs.defer(None)
-            .with_events()
+            .with_events()  # TODO: select_related("event_type") when refactoring django statut  # noqa: FIX002
             .with_collectivite_porteuse_communes_adherentes_count()
             .with_perimetre_without_deleguees_count()
             .select_related(
