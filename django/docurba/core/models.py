@@ -926,7 +926,9 @@ class Procedure(models.Model):
 
 class ProcedureTopic(models.Model):
     procedure = models.ForeignKey(
-        "core.Procedure", on_delete=models.CASCADE, related_name="topics_through"
+        "core.Procedure",
+        on_delete=models.CASCADE,
+        related_name="topics_through",
     )
     topic = models.ForeignKey(
         "core.Topic", on_delete=models.RESTRICT, related_name="procedures_through"
@@ -963,7 +965,7 @@ class Topic(models.Model):
         ]
 
     def __str__(self) -> str:
-        return self.name
+        return self.display_name
 
 
 class ProjectManager(models.Manager):
