@@ -29,7 +29,13 @@
                   <v-row>
                     <v-col cols="12">
                       <validation-provider v-slot="{ errors }" name="Email" rules="required|email">
-                        <v-text-field v-model="userData.email" :error-messages="errors" filled label="Email" :disabled="disabled" />
+                        <v-text-field
+                          v-model="userData.email"
+                          :disabled="disabled"
+                          :error-messages="errors"
+                          filled
+                          label="Email professionnel"
+                        />
                       </validation-provider>
                     </v-col>
                     <v-col cols="12">
