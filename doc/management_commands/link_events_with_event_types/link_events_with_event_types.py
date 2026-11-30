@@ -77,7 +77,7 @@ from updated_events;
 class Command(BaseCommand):
     help = "Link/unlink event with event_type (doc_frise_events.event_type_id)"
 
-    def handle(self, *args: list, **options: dict) -> None:  # noqa: ARG002
+    def handle(self, *args: list, **options: dict) -> None:
         with connection.cursor() as cursor:
             try:
                 cursor.execute("ALTER TABLE doc_frise_events DISABLE TRIGGER USER")

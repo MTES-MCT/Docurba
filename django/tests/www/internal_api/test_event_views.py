@@ -158,30 +158,35 @@ class TestEventTypesAPI:
 
 @pytest.mark.django_db
 class TestEventAPI:
-    def test_event_api_is_forbidden_if_not_authenticated(
-        self, api_client: APIClient
+    def test_event_api_is_forbidden_if_not_verified(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
     ) -> None:
+        profile = ProfileFactory(for_snapshot=True, verified=False)
         list_url = reverse("internal_api:events-list")
-        response = api_client.get(list_url, format="json")
-        assert response.status_code == 403
+        with (
+            api_client_with_auth(profile) as api_client,
+        ):
+            response = api_client.get(list_url, format="json")
+            assert response.status_code == 403
 
-        response = api_client.post(list_url, format="json")
-        assert response.status_code == 403
+            response = api_client.post(list_url, format="json")
+            assert response.status_code == 403
 
-        event = EventFactory()
-        detail_url = reverse("internal_api:events-detail", args=[event.pk])
+            event = EventFactory()
+            detail_url = reverse("internal_api:events-detail", args=[event.pk])
 
-        response = api_client.get(detail_url, format="json")
-        assert response.status_code == 403
+            response = api_client.get(detail_url, format="json")
+            assert response.status_code == 403
 
-        response = api_client.put(detail_url, format="json")
-        assert response.status_code == 403
+            response = api_client.put(detail_url, format="json")
+            assert response.status_code == 403
 
-        response = api_client.patch(detail_url, format="json")
-        assert response.status_code == 403
+            response = api_client.patch(detail_url, format="json")
+            assert response.status_code == 403
 
-        response = api_client.delete(detail_url, format="json")
-        assert response.status_code == 403
+            response = api_client.delete(detail_url, format="json")
+            assert response.status_code == 403
 
     @pytest.mark.parametrize(
         ("query_params", "expected_num_queries"),
@@ -208,7 +213,7 @@ class TestEventAPI:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
-        profile = ProfileFactory(for_snapshot=True)
+        profile = ProfileFactory(for_snapshot=True, verified=True)
         procedure = ProcedureFactory(
             id="00000000-0000-0000-1111-000000000000",
             project__id="00000000-0000-0000-1111-000000000000",
@@ -281,7 +286,7 @@ class TestEventAPI:
         snapshot: SnapshotAssertion,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
-        profile = ProfileFactory(for_snapshot=True)
+        profile = ProfileFactory(for_snapshot=True, verified=True)
         procedure = ProcedureFactory(
             id="00000000-0000-0000-1111-000000000000",
             project__id="00000000-0000-0000-1111-000000000000",
@@ -333,7 +338,7 @@ class TestEventAPI:
         snapshot: SnapshotAssertion,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
-        profile = ProfileFactory(for_snapshot=True)
+        profile = ProfileFactory(for_snapshot=True, verified=True)
         event = EventFactory(
             id="00000000-0000-0000-1111-000000000000",
             procedure__id="00000000-0000-0000-1111-000000000000",
@@ -381,7 +386,7 @@ class TestEventAPI:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
-        profile = ProfileFactory(for_snapshot=True)
+        profile = ProfileFactory(for_snapshot=True, verified=True)
         event_type = EventTypeFactory(
             id="00000000-0000-0000-1111-000000000000",
             name="test",
@@ -449,7 +454,7 @@ class TestEventAPI:
         snapshot: SnapshotAssertion,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
-        profile = ProfileFactory(for_snapshot=True)
+        profile = ProfileFactory(for_snapshot=True, verified=True)
         now = timezone.now()
         procedure = ProcedureFactory(id="00000000-0000-0000-1111-000000000000")
         event_type = EventTypeFactory(
@@ -499,7 +504,7 @@ class TestEventAPI:
         api_client_with_auth: SupabaseApiTestClient,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
-        profile = ProfileFactory()
+        profile = ProfileFactory(verified=True)
         procedure = ProcedureFactory(id="00000000-0000-0000-1111-000000000000")
         deleted_event = EventFactory(
             id="00000000-0000-0000-1111-000000000000",
@@ -609,7 +614,7 @@ class TestEventAPI:
             "attachements": attachements,
         }
         url = reverse("internal_api:events-list")
-        with api_client_with_auth(ProfileFactory()) as api_client:
+        with api_client_with_auth(ProfileFactory(verified=True)) as api_client:
             response = api_client.post(url, format="json", data=data)
 
         assert response.status_code == 201 if valid else 400
@@ -803,7 +808,7 @@ class TestEventAPISynchronizeProcedureStatus:
         }
         url = reverse("internal_api:events-list")
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(9),
         ):
             response = api_client.post(url, format="json", data=data)
@@ -824,7 +829,7 @@ class TestEventAPISynchronizeProcedureStatus:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(9),
         ):
             response = api_client.patch(
@@ -847,7 +852,7 @@ class TestEventAPISynchronizeProcedureStatus:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(8),
         ):
             response = api_client.delete(
@@ -872,7 +877,7 @@ class TestEventAPISynchronizeProcedureStatus:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(9),
         ):
             response = api_client.patch(
@@ -891,7 +896,7 @@ class TestEventAPISynchronizeProcedureStatus:
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
             date_evenement=end_of_day(timezone.localdate()),
         )
-        profile = ProfileFactory()
+        profile = ProfileFactory(verified=True)
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with api_client_with_auth(profile) as api_client:
@@ -917,10 +922,10 @@ class TestEventAPISynchronizeProcedureStatus:
             ),
         )
 
-        timezone.activate(ZoneInfo("Pacific/Tahiti"))  # UTC-10
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            timezone.override(ZoneInfo("Pacific/Tahiti")),  # UTC-10
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(9),
         ):
             response = api_client.patch(
@@ -940,7 +945,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
 
         event_type = EventTypeFactory(impact=ProcedureStatusChoices.OPPOSABLE)
 
@@ -955,7 +963,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         }
         url = reverse("internal_api:events-list")
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.post(url, format="json", data=data)
@@ -969,7 +977,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         event = EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -977,7 +988,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.patch(
@@ -994,7 +1005,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
     ) -> None:
         now = timezone.now()
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -1008,7 +1022,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.delete(
@@ -1028,7 +1042,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         # Historically flagged as opposable by Nuxt, but the last impactful
         # event is no longer opposable.
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -1045,7 +1062,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(13),
         ):
             response = api_client.patch(
@@ -1065,7 +1082,9 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         # procedures sharing its perimetre communes.
         commune = CommuneFactory()
         procedure_avant = ProcedureFactory(
-            base_doc_type=BaseDocumentType.PLU, with_perimetre=[commune]
+            base_doc_type=BaseDocumentType.PLU,
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         EventFactory(
             procedure=procedure_avant,
@@ -1073,7 +1092,9 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
             date_evenement=now - timedelta(days=365),
         )
         procedure_apres = ProcedureFactory(
-            base_doc_type=BaseDocumentType.PLU, with_perimetre=[commune]
+            base_doc_type=BaseDocumentType.PLU,
+            with_perimetre=True,
+            with_perimetre__list=[commune],
         )
         event = EventFactory(
             procedure=procedure_apres,
@@ -1086,7 +1107,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.patch(
@@ -1103,20 +1124,26 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         event = EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
         )
         autre_commune = CommuneFactory()
-        autre_procedure = ProcedureFactory(with_perimetre=[autre_commune])
+        autre_procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[autre_commune],
+        )
         autre_line = autre_procedure.perimetre_through.get()
         autre_line.opposable = True
         autre_line.save(update_fields=["opposable"])
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.patch(
@@ -1135,9 +1162,11 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
     ) -> None:
         commune = CommuneFactory()
         procedure_secondaire = ProcedureFactory(
-            with_perimetre=[commune],
+            with_perimetre=True,
+            with_perimetre__list=[commune],
             with_parente=True,
-            parente__with_perimetre=[commune],
+            parente__with_perimetre=True,
+            parente__with_perimetre__list=[commune],
         )
         event = EventFactory(
             procedure=procedure_secondaire.parente,
@@ -1146,7 +1175,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(12),
         ):
             response = api_client.patch(
@@ -1163,7 +1192,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -1177,7 +1209,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
 
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(13),
         ):
             response = api_client.patch(
@@ -1194,7 +1226,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
-        procedure = ProcedureFactory(with_perimetre=[commune])
+        procedure = ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -1210,10 +1245,10 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
             ),
         )
 
-        timezone.activate(ZoneInfo("Pacific/Tahiti"))  # UTC-10
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
-            api_client_with_auth(ProfileFactory()) as api_client,
+            timezone.override(ZoneInfo("Pacific/Tahiti")),  # UTC-10
+            api_client_with_auth(ProfileFactory(verified=True)) as api_client,
             django_assert_num_queries(13),
         ):
             response = api_client.patch(
