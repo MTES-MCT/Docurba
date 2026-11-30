@@ -61,3 +61,11 @@ export default {
     </template>
   </div>
 </template>
+
+<style>
+@media print {
+  .du-pdf-section {
+    page-break-inside: avoid;
+  }
+}
+</style>

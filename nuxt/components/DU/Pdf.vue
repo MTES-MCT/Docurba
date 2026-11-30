@@ -132,6 +132,9 @@
     margin-top: 0;
     page-break-before: always;
   }
+  .du-pdf table {
+    page-break-inside: avoid;
+  }
   .du-pdf__cover {
     height: 263mm;
   }
