@@ -1,6 +1,5 @@
 import pytest
 from django.core.management import call_command
-
 from docurba.core.enums import BaseDocumentType
 from docurba.core.models import (
     Collectivite,
@@ -159,7 +158,7 @@ class TestLinkEventsWithEventTypes:
     )
     def test_call_command_link(
         self,
-        clear_data,  # noqa: ANN001, ARG002
+        clear_data,
         procedure_base_doc_type: BaseDocumentType,
         et_document_type: EventType.DocumentType,
         e_name: str,
@@ -270,7 +269,7 @@ class TestLinkEventsWithEventTypes:
     )
     def test_call_command_no_link(
         self,
-        clear_data,  # noqa: ANN001, ARG002
+        clear_data,
         procedure_base_doc_type: BaseDocumentType,
         et_document_type: EventType.DocumentType,
         e_name: str,
@@ -321,7 +320,7 @@ class TestLinkEventsWithEventTypes:
     )
     def test_call_command_no_link_procedure_unmatch(
         self,
-        clear_data,  # noqa: ANN001, ARG002
+        clear_data,
         procedure_base_doc_type: BaseDocumentType,
         et_document_type: EventType.DocumentType,
     ) -> None:
@@ -352,7 +351,7 @@ class TestLinkEventsWithEventTypes:
 
     def test_call_command_only_mappings(
         self,
-        clear_data,  # noqa: ANN001, ARG002
+        clear_data,
     ) -> None:
 
         for document_type, event_type in set(map(_event_types_args, MAPPINGS)):
