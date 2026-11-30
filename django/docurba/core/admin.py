@@ -240,6 +240,24 @@ class ProjectSharingInline(admin.TabularInline):
         return False
 
 
+class TopicsInline(admin.TabularInline):
+    show_change_link = True
+    extra = 1
+    model = core_models.ProcedureTopic
+    readonly_fields = ("created_at",)
+    fields = [
+        *readonly_fields,
+        "topic",
+        "comment",
+    ]
+
+    def get_queryset(self, request) -> models.QuerySet:
+        queryset = super().get_queryset(request)
+        return queryset.select_related(
+            "topic",
+        )
+
+
 @admin.register(core_models.Project)
 class ProjectAdmin(admin.ModelAdmin):
     search_fields = [
@@ -317,7 +335,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         CollectiviteTypeFilter,
         TopicsFilter,
     )
-    inlines = [ProcedurePerimetreInline, EventsInline]
+    inlines = [ProcedurePerimetreInline, EventsInline, TopicsInline]
     list_display = (
         "id",
         "__str__",
