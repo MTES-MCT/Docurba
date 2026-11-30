@@ -107,23 +107,24 @@ export default {
         // Wait for children to render
         await this.$nextTick()
         // Wait for images to load
-        await new Promise((resolve) => {
-          const images = Array.from(this.$el.querySelectorAll('img'))
-          const onLoad = () => {
-            resolve()
-            images.forEach((img) => {
-              img.removeEventListener('load', onLoad)
-            })
-          }
-
-          for (const img of images) {
+        await Promise.all(Array.from(this.$el.querySelectorAll('img')).map(img =>
+          new Promise((resolve) => {
             if (img.complete) {
-              return resolve()
+              resolve()
+            } else {
+              const errorListener = () => {
+                img.removeEventListener('load', loadListener)
+                resolve()
+              }
+              const loadListener = () => {
+                img.removeEventListener('error', errorListener)
+                resolve()
+              }
+              img.addEventListener('error', errorListener, { once: true })
+              img.addEventListener('load', loadListener, { once: true })
             }
-
-            img.addEventListener('load', onLoad)
-          }
-        })
+          })
+        ))
         window.print()
         // Delay close after print
         setTimeout(() => {
