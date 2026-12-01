@@ -183,7 +183,7 @@ export default {
         src="~/assets/images/republique-francaise-short.svg"
       >
       <p v-if="isProject">
-        Direction départementale des territoire
+        Direction départementale des territoires
         <br>
         {{ territorialAuthorityName }}
       </p>
