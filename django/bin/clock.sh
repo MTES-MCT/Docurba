@@ -16,10 +16,10 @@ while true; do
   # UTC
   current_time=$(date +%H:%M)
   if [[ "$current_time" == "00:05" ]]; then
-    django-admin process_denormalized_procedure_fields --yesterday-only
+    django-admin process_denormalized_procedure_fields --yesterday-only --tell-slack
   fi
   if [[ "$current_time" == "00:10" ]]; then
-    django-admin process_denormalized_commune_procedure_fields --yesterday-only
+    django-admin process_denormalized_commune_procedure_fields --yesterday-only --tell-slack
   fi
   if [[ "$current_time" == "00:43" ]]; then
     echo "☕ Il est ${current_time} ! C'est l'heure de la sauvegarde !"
