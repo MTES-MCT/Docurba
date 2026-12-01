@@ -283,19 +283,20 @@ export default
       return this.events.length === 0 || this.events.every(e => !e.type || !e.date_iso)
     },
     isAdmin () {
-      console.log('this.$user.profile: ', this.$user)
       if (this.$user.profile?.is_admin) { return true }
+      const procedureDepartements = _.uniq(this.procedure.procedures_perimetres.map(p => p.departement))
+      if (this.$user.profile?.side === 'ppa' && this.$user.profile?.poste === 'region') {
+        return this.$user.profile.departements.some(dept => procedureDepartements.includes(dept))
+      }
       if (this.procedure.shareable) {
         const userEmail = this.$user.email && this.$user.email.toLowerCase()
 
-        return this.collaborators.some(e => e.email.toLowerCase() === userEmail) || this.$user.profile.is_admin
+        return this.collaborators.some(e => e.email.toLowerCase() === userEmail)
       } else {
         if (!this.$user.id || !this.$user.profile?.verified) { return false }
 
-        const adminDept = _.uniq(this.procedure.procedures_perimetres.map(p => p.departement))
-
         if (this.$user.profile?.side === 'etat') {
-          return adminDept.includes(this.$user.profile.departement) || this.canShare
+          return procedureDepartements.includes(this.$user.profile.departement) || this.canShare
         } else {
           return this.canShare || this.$user.profile?.collectivite_id === this.collectivite.code ||
             this.$user.profile?.collectivite_id === this.collectivite.intercommunaliteCode
