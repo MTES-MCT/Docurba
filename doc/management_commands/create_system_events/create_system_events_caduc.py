@@ -46,7 +46,7 @@ RETURNING procedure_id, project_id, date_iso, event_type_id, type, code, visibil
 """
 )
 
-DESCRIPTION = "Afin de mieux répondre à vos besoins et aux règles métier, nous faisons évoluer les règles de statut : cet événement a été ajouté pour rendre la procédure caduque. Pensez à renseigner la date réelle de la caducité et à changer la visibilité de l'événement. Si vous avez la moindre question, écrivez-nous à: contact@docurba.beta.gouv.fr"
+DESCRIPTION = "Afin de mieux répondre à vos besoins et aux règles métier, nous faisons évoluer les règles de statut : cet évènement a été ajouté pour rendre la procédure caduque. Si vous êtes une DDT(M)/DEAL, pensez à renseigner la date réelle de la caducité et à changer la visibilité de l'évènement. Si vous avez la moindre question, écrivez-nous à: contact@docurba.beta.gouv.fr"
 
 
 class Command(BaseCommand):
