@@ -8,6 +8,7 @@ export default {
   data () {
     return {
       docType: '',
+      flatSections: [],
       loading: true,
       name: '',
       sections: [],
@@ -101,10 +102,15 @@ export default {
             })
           )
         ))
+        this.flatSections = this.toFlatSections(this.sections)
 
         this.loading = false
 
+        // Wait for content to render
+        await this.$nextTick()
         // Wait for children to render
+        await this.$nextTick()
+        // Wait for children content to render
         await this.$nextTick()
         // Wait for images to load
         await Promise.all(Array.from(this.$el.querySelectorAll('img')).map(img =>
@@ -143,6 +149,17 @@ export default {
           : [],
         content: contentByPath[section.path] || ''
       }))
+    },
+    toFlatSections (sections, depth = 0) {
+      return sections.flatMap(section => [
+        {
+          content: section.content,
+          id: section.id,
+          label: section.label,
+          path: section.path
+        },
+        ...this.toFlatSections(section.children, depth + 1)
+      ])
     },
     toPaths (sections) {
       return sections.flatMap(section => [
@@ -195,11 +212,11 @@ export default {
       <h2>Sommaire</h2>
       <DUPdfTree :value="sections" />
       <DUPdfSection
-        v-for="section in sections"
+        v-for="section in flatSections"
         :id="section.id"
         :key="section.path"
-        :children="section.children"
         :content="section.content"
+        :depth="section.depth"
         :label="section.label"
       />
     </template>
