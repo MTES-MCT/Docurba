@@ -62,7 +62,7 @@ function handleRedirect ({ event, nuxtApi, router, user }) {
     case 'collectivite':
       nuxtApi.post('/api/pipedrive/collectivite_inscrite', {
         userData: {
-          email: user.email
+          email: user.profile.email
         }
       })
       router.push({ name: 'collectivites-code_collectivite', params: { code_collectivite: user.profile.collectivite_id }, query })
