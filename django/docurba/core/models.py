@@ -1326,6 +1326,16 @@ class Event(models.Model):
         db_table = "doc_frise_events"
         ordering = ("-date_evenement",)
         base_manager_name = "objects"
+        constraints = (
+            models.UniqueConstraint(
+                fields=[
+                    "procedure",
+                    "date_evenement",
+                ],
+                condition=models.Q(archived_at__isnull=True),
+                name="uniq_date_evenement_per_procedure",
+            ),
+        )
         indexes = (
             models.Index(
                 "procedure",
