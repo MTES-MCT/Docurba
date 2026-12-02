@@ -1111,6 +1111,27 @@ class TestProcedureDenormalizedFields:
         assert procedure.has_inconsistent_denormalized_fields() is False
         assert procedure.doc_type == core_enums.TypeDocument.PLUIM
 
+    def test_update_on_save__doc_type__skip_denormalized_fields(self) -> None:
+        communes = [
+            CommuneFactory(code_insee="30188"),
+            CommuneFactory(code_insee="30189"),
+        ]
+        collectivite_porteuse = CollectiviteFactory(with_members=communes)
+
+        procedure = ProcedureFactory.build(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            vaut_PDM=True,
+            doc_type=core_enums.TypeDocument.PLUI,
+            cached_perimetre=communes,
+            collectivite_porteuse=collectivite_porteuse,
+            project=None,
+        )
+        assert procedure.has_inconsistent_denormalized_fields() is True
+        procedure.save(update_denormalized_fields=False)
+        procedure.refresh_from_db()
+        assert procedure.has_inconsistent_denormalized_fields() is True
+        assert procedure.doc_type == core_enums.TypeDocument.PLUI
+
     def test_update_on_save__current_perimetre_and_departements(self) -> None:
         communes = [
             CommuneFactory(nom="Aix-en-Provence", code_insee="13001"),
@@ -3689,3 +3710,22 @@ class TestCommuneProcedureDenormalizedFields:
         commune_procedure.update_denormalized_fields(save=True)
         commune_procedure.refresh_from_db()
         assert commune_procedure.departement == "30"
+
+    def test_update_denormalized_fields_skip_on_save(self) -> None:
+        commune = CommuneFactory(
+            nom="Nîmes", code_insee="30189", type=core_enums.CommuneType.COM
+        )
+        procedure = ProcedureFactory()
+        commune_procedure = core_models.CommuneProcedure(
+            procedure=procedure,
+            commune=commune,
+            collectivite_type="COM",
+            collectivite_code="30189",
+            departement="50",
+        )
+
+        assert commune_procedure.has_inconsistent_denormalized_fields() is True
+        commune_procedure.save(update_denormalized_fields=False)
+        commune_procedure.refresh_from_db()
+        assert commune_procedure.has_inconsistent_denormalized_fields() is True
+        assert commune_procedure.departement == "50"
