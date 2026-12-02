@@ -380,7 +380,8 @@ export default {
         { text: 'EPT', value: 'EPT' },
         { text: 'SM', value: 'SM' },
         { text: 'SIVU', value: 'SIVU' },
-        { text: 'PETR', value: 'PETR' }
+        { text: 'PETR', value: 'PETR' },
+        { text: 'POLEM', value: 'POLEM' }
       ],
       referentiel: null,
       clickedOnDocLink: true
