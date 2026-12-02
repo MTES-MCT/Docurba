@@ -32,7 +32,6 @@ export default {
 <template>
   <a
     v-if="external"
-    :class="elementClass"
     :href="to"
     rel="noopener noreferrer"
     target="_blank"
@@ -41,14 +40,12 @@ export default {
   </a>
   <NuxtLink
     v-else-if="!disabled && to"
-    :class="elementClass"
     :to="to"
   >
     <slot />
   </NuxtLink>
   <div
     v-else
-    :class="elementClass"
     :disabled="disabled ? true : undefined"
     :tabindex="disabled ? undefined : '0'"
     @click="actuate($event)"

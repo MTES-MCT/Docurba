@@ -1,18 +1,18 @@
-const userEnvironment = require('./userEnvironment.js')
 const axios = require('axios')
 const _ = require('lodash')
 const geo = require('./geo.js')
 const supabase = require('./supabase.js')
+const userEnvironment = require('./userEnvironment.js')
 
-function getPreposition() {
+function getPreposition () {
   const preposition = userEnvironment.messageProposition()
   return preposition ? preposition + ' ' : ''
 }
 const preposition = getPreposition()
 
 module.exports = {
-  shareProcedure ({ from, to, type, procedure, pac }) {
-    if (!process.env.SLACK_WEBHOOK )  {
+  shareProcedure ({ from, to, type, procedure }) {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -47,7 +47,7 @@ module.exports = {
     })
   },
   requestDepotActe (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -76,7 +76,7 @@ module.exports = {
     })
   },
   requestCollectiviteAccess (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -124,7 +124,7 @@ module.exports = {
     })
   },
   requestStateAgentAccess (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -178,7 +178,7 @@ module.exports = {
     })
   },
   requestPAC (userData, pacData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
