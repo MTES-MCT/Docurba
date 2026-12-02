@@ -189,6 +189,72 @@ app.post('/signupCollectivite', async (req, res) => {
   }
 })
 
+app.post('/signup/region', async (req, res) => {
+  if (SIGNUP_DISABLED === true) {
+    res.status(500).send('KO')
+
+    return
+  }
+
+  const userData = {
+    department: req.body.department,
+    departments: req.body.departments,
+    email: req.body.email,
+    firstname: req.body.firstname,
+    lastname: req.body.lastname,
+    optin: req.body.optin,
+    other_poste: req.body.other_poste,
+    poste: 'region',
+    region: req.body.region,
+    side: 'ppa'
+  }
+
+  try {
+    // Create user
+    const { data: { user }, userError } = await supabase.auth.admin.createUser({
+      email: userData.email,
+      email_confirm: true,
+      password: req.body.password
+    })
+
+    if (userError) {
+      throw userError
+    }
+
+    // Create profile
+    const { data: profile, error: profileError } = await supabase.from('profiles').insert({
+      ...userData,
+      user_id: user.id
+    }).select().limit(1).single()
+
+    if (profileError) {
+      throw profileError
+    }
+
+    // Subscribe to newsletter
+    sibApi.optinNewsLetter(profile.email, profile.optin, [])
+
+    // Send access request to slack
+    slack.requestRegionAccess({
+      regionCode: profile.region,
+      userId: profile.user_id
+    })
+
+    // Update pipedrive
+    pipedrive.signupRegion({
+      email: profile.email,
+      firstname: profile.firstname,
+      lastname: profile.lastname,
+      regionCode: profile.region
+    })
+
+    res.status(200).send(user)
+  } catch (error) {
+    console.log('ERROR /auth/signupRegion : ', error.message)
+    res.status(500).send('KO')
+  }
+})
+
 app.post('/signupStateAgent', async (req, res) => {
   if (SIGNUP_DISABLED === true) {
     res.status(500).send('KO')

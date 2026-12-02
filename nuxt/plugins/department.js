@@ -15,9 +15,13 @@ export default (_, inject) => {
         resolve(departments.find(department => department.code === code) ?? null)
       })
     },
-    list () {
+    list (params = {}) {
       return new Promise((resolve) => {
-        resolve(departments)
+        resolve(
+          'regionCode' in params
+            ? departments.filter(({ regionCode }) => regionCode === params.regionCode)
+            : departments
+        )
       })
     }
   })
