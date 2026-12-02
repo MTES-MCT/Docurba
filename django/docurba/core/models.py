@@ -411,6 +411,7 @@ class Procedure(models.Model):
         choices=core_enums.ProcedureType, default=core_enums.ProcedureType.ELABORATION
     )  # TextField in DB.
     numero = models.CharField(blank=True, null=True)  # noqa: DJ001 # TextField in DB.
+    # To be renamed `territorial authority holder`
     collectivite_porteuse = models.ForeignKey(
         "Collectivite",
         models.DO_NOTHING,
@@ -1599,6 +1600,22 @@ class CollectiviteQuerySet(models.QuerySet):
     def filter_by_code(self, code: str) -> Self:
         return self.filter(models.Q(siren=code) | models.Q(code_insee=code))
 
+    def that_can_hold_procedures_conditions(self) -> models.Q:
+        # NOTE(cms): this logic is borrowed from the convertCSVInputsToReferentiels.js script,
+        # in the docurba-geo repository,
+        # which was used to create the JSON files overused everywhere in the project.
+        # https://github.com/MTES-MCT/docurba-geo/blob/main/convertCSVInputsToReferentiels.js#L248-L263
+        return (
+            models.Q(competence_plan=True)
+            | models.Q(competence_schema=True)
+            | models.Q(
+                type__in=["COM", *core_enums.TypeCollectivite.epci_fiscalite_propre()]
+            )
+        )
+
+    def that_can_hold_procedures(self) -> Self:
+        return self.filter(self.that_can_hold_procedures_conditions())
+
 
 class Collectivite(models.Model):
     id = models.CharField(primary_key=True)  # Au format code_type
@@ -1818,6 +1835,7 @@ class Commune(Collectivite):
             None,
         )
 
+    # TO be renamed territorial_authority_holder
     @property
     def collectivite_porteuse(self) -> Collectivite:
         if self.plan_en_cours:

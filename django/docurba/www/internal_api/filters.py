@@ -100,19 +100,9 @@ class CollectiviteFilter(DepartementRegionFilterSet):
         return queryset.exclude(type__in=commune_types)
 
     def _searchable(self, queryset: QuerySet, name: str, value: str) -> QuerySet:
-        # NOTE(cms): this logic is borrowed from the convertCSVInputsToReferentiels.js script,
-        # in the docurba-geo repository,
-        # which was used to create the JSON files overused everywhere in the project.
-        # https://github.com/MTES-MCT/docurba-geo/blob/main/convertCSVInputsToReferentiels.js#L248-L263
-        # I think it may be called `Collectivite.can_create_procedure` but I'm not sure yet
-        # if it's the right name. That's why it's here for the moment, and not in the model.
         if not value:
             return queryset
-        return queryset.filter(
-            Q(competence_plan=True)
-            | Q(competence_schema=True)
-            | Q(type__in=["COM", *core_enums.TypeCollectivite.epci_fiscalite_propre()])
-        )
+        return queryset.that_can_hold_procedures()
 
 
 class CommuneFilter(DepartementRegionFilterSet):

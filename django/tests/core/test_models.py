@@ -392,6 +392,33 @@ class TestCollectivite:
         assert collectivite_with_siren not in code_insee_results
         assert collectivite_with_code_insee in code_insee_results
 
+    def test_that_can_hold_procedures(self) -> None:
+        collectivite_without_jurisdiction_without_tax_system = CollectiviteFactory(
+            type=core_enums.TypeCollectivite.SIVU,
+            competence_plan=False,
+            competence_schema=False,
+        )
+        collectivite_without_jurisdiction_with_tax_system = CollectiviteFactory(
+            type=core_enums.TypeCollectivite.CC,
+            competence_plan=False,
+            competence_schema=False,
+        )
+        collectivite_with_jurisdiction_plan = CollectiviteFactory(
+            type=core_enums.TypeCollectivite.SIVU,
+            competence_plan=True,
+            competence_schema=False,
+        )
+        collectivite_with_jurisdiction_schema = CollectiviteFactory(
+            type=core_enums.TypeCollectivite.SIVU,
+            competence_plan=False,
+            competence_schema=True,
+        )
+        results = core_models.Collectivite.objects.that_can_hold_procedures()
+        assert collectivite_without_jurisdiction_without_tax_system not in results
+        assert collectivite_without_jurisdiction_with_tax_system in results
+        assert collectivite_with_jurisdiction_plan in results
+        assert collectivite_with_jurisdiction_schema in results
+
 
 class TestCollectivitePortantScot:
     @pytest.mark.django_db
