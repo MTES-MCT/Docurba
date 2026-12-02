@@ -1,8 +1,8 @@
 <template>
   <v-autocomplete
     v-model="selectedDepartement"
-    :items="departements"
-    :label="withLabel ? 'Département' : ''"
+    :items="filteredDepartements"
+    :label="label || (withLabel && 'Département') || ''"
     :dense="dense"
     filled
     :hide-details="hideDetails"
@@ -48,6 +48,14 @@ export default {
     withLabel: {
       type: Boolean,
       default: true
+    },
+    label: {
+      default: undefined,
+      type: String
+    },
+    regionCode: {
+      default: undefined,
+      type: String
     }
   },
   data () {
@@ -65,6 +73,13 @@ export default {
     }
   },
   computed: {
+    filteredDepartements () {
+      return this.regionCode
+        ? this.departements.filter(departement =>
+          String(departement.code_region) === this.regionCode
+        )
+        : this.departements
+    },
     selectedDepartement: {
       get () {
         return this.departements.find((d) => {

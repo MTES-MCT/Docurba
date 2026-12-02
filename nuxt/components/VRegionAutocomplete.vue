@@ -1,5 +1,7 @@
 <template>
   <v-autocomplete
+    v-model="model"
+    :readonly="readonly"
     :items="regions"
     item-text="name"
     return-object
@@ -7,7 +9,6 @@
     :error-messages="errorMessages"
     placeholder="Territoire"
     :label="label"
-    @change="input"
   />
 </template>
 
@@ -17,15 +18,15 @@ export default {
   props: {
     value: {
       type: [String, Object],
-      default: ''
+      default: null
     },
     label: {
       type: String,
       default: ''
     },
-    returnIso: {
-      type: Boolean,
-      default: false
+    readonly: {
+      default: false,
+      type: Boolean
     },
     errorMessages: {
       type: Array,
@@ -37,9 +38,16 @@ export default {
       regions
     }
   },
-  methods: {
-    input (region) {
-      this.$emit('input', this.returnIso ? region.iso : region)
+  computed: {
+    model: {
+      get () {
+        return typeof this.value === 'string'
+          ? this.regions.find(({ code }) => code === this.value)
+          : this.value
+      },
+      set (value) {
+        this.$emit('input', value)
+      }
     }
   }
 }
