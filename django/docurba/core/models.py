@@ -548,7 +548,12 @@ class Procedure(models.Model):
         self._cached_perimetre = kwargs.pop("cached_perimetre", None)
         super().__init__(*args, **kwargs)
 
-    def save(self, *args: list, **kwargs: dict) -> None:
+    def save(
+        self,
+        update_denormalized_fields: bool = True,  # noqa: FBT001, FBT002
+        *args: list,
+        **kwargs: dict,
+    ) -> None:
         if not self.parente_id:
             self.is_principale = True
             # https://docs.djangoproject.com/en/6.1/ref/models/instances/#state
@@ -558,7 +563,8 @@ class Procedure(models.Model):
                 if not self.status:
                     self.status = self.INITIAL_STATUS
         self.clean()
-        self.update_denormalized_fields()
+        if update_denormalized_fields:
+            self.update_denormalized_fields()
         super().save(*args, **kwargs)
 
     def get_absolute_url(self) -> str:
@@ -1924,8 +1930,14 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
             models.Index(name="test_idx", fields=["procedure_id", "collectivite_code"]),
         ]
 
-    def save(self, *args: list, **kwargs: dict) -> None:
-        self.update_denormalized_fields()
+    def save(
+        self,
+        update_denormalized_fields: bool = True,  # noqa: FBT001, FBT002
+        *args: list,
+        **kwargs: dict,
+    ) -> None:
+        if update_denormalized_fields:
+            self.update_denormalized_fields()
         super().save(*args, **kwargs)
 
     def has_inconsistent_denormalized_fields(self) -> bool:
