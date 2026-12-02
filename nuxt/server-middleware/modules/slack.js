@@ -1,5 +1,6 @@
 const axios = require('axios')
 const _ = require('lodash')
+const regions = require('../../assets/data/Regions.json')
 const geo = require('./geo.js')
 const supabase = require('./supabase.js')
 const userEnvironment = require('./userEnvironment.js')
@@ -120,6 +121,47 @@ module.exports = {
             type: 'divider'
           }
         ]
+      }
+    })
+  },
+  requestRegionAccess ({ regionCode, userId }) {
+    if (!process.env.SLACK_WEBHOOK) {
+      console.log('The SLACK_WEBHOOK environment variable is not defined.')
+
+      return
+    }
+
+    const region = regions.find(({ code }) => code === regionCode) || {
+      code: '',
+      iso: '',
+      name: ''
+    }
+
+    return axios({
+      url: process.env.SLACK_WEBHOOK,
+      method: 'post',
+      data: {
+        text: `Demande d'accès Région ${region.name} (${region.code})`,
+        blocks: [{
+          type: 'header',
+          text: {
+            type: 'plain_text',
+            text: `${preposition}Demande d'accès Région ${region.name} (${region.code})`
+          }
+        }, {
+          type: 'actions',
+          block_id: 'actions1',
+          elements: [{
+            type: 'button',
+            text: {
+              type: 'plain_text',
+              text: 'Valider cet utilisateur'
+            },
+            url: `${process.env.APP_URL}/_admin/users/profile/${userId}/change/`
+          }]
+        }, {
+          type: 'divider'
+        }]
       }
     })
   },

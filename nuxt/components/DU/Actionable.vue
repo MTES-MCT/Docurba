@@ -15,7 +15,7 @@ export default {
       return (
         !this.disabled &&
         typeof this.to === 'string' &&
-        this.to.startsWith('http')
+        (this.to.startsWith('http') || this.to.startsWith('mailto'))
       )
     }
   },
