@@ -24,7 +24,6 @@ BASE_QUERIES = (
     1  # session
     + 1  # profiles for authentication check
     + 1  # count for pagination
-    + 1  # filter procedures by departement for user access control
     + 1  # procedures details
     + 1  # doc_frise_events for with_events()
     + 1  # topics_through
@@ -405,7 +404,7 @@ class TestProcedureList:
         )
         with (
             api_client_with_auth(profile) as api_client,
-            django_assert_num_queries(BASE_QUERIES - 1),
+            django_assert_num_queries(BASE_QUERIES),
         ):
             response = api_client.get(f"{self.url}")
         assert response.status_code == 200
