@@ -41,7 +41,9 @@ class SupabaseAuthentication(authentication.BaseAuthentication):
         ) as exc:
             raise exceptions.AuthenticationFailed from exc
 
-        profile_qs = Profile.objects.filter(user_id=session.user.id)
+        profile_qs = Profile.objects.filter(user_id=session.user.id).select_related(
+            "departement"
+        )
         profile = None
         if profile_qs.exists():
             profile = profile_qs.get()

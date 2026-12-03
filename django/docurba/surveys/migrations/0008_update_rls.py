@@ -3,52 +3,12 @@
 from django.db import migrations
 
 
-def policy_auth_users_can_read_surveys_territorialauthorityvalidation() -> str:
-    return """
-        create policy "auth_users_can_read_surveys_territorialauthorityvalidation"
-        on "public"."surveys_territorialauthorityvalidation"
-        as PERMISSIVE
-        for SELECT
-        to authenticated
-        using (
-            (select auth.uid() in (
-                select profiles.user_id
-                from profiles
-                where (profiles.poste = 'ddt' and profiles.verified = true))
-            )
-        )
-        ;
-    """
-
-
-def policy_auth_users_can_update_table_surveys_territorialauthorityvalidation() -> str:
-    return """
-        create policy "auth_users_can_update_table_surveys_territorialauthorityvalidation"
-        on "public"."surveys_territorialauthorityvalidation"
-        as PERMISSIVE
-        for UPDATE
-        to authenticated
-        using (
-            (select auth.uid() in (
-                select profiles.user_id
-                from profiles
-                where (profiles.poste = 'ddt' and profiles.verified = true))
-            )
-        )
-        ;
-    """
-
-
 def enable_rls(table_name: str) -> str:
     return f'alter table "{table_name}" enable row level security;'
 
 
 def disable_rls(table_name: str) -> str:
     return f'alter table "{table_name}" disable row level security;'
-
-
-def drop_policy(policy_name: str, table_name: str) -> str:
-    return f"drop policy if exists {policy_name} on {table_name}"
 
 
 class Migration(migrations.Migration):
@@ -61,20 +21,6 @@ class Migration(migrations.Migration):
             sql=enable_rls(table_name="surveys_territorialauthorityvalidation"),
             reverse_sql=disable_rls(
                 table_name="surveys_territorialauthorityvalidation"
-            ),
-        ),
-        migrations.RunSQL(
-            sql=policy_auth_users_can_read_surveys_territorialauthorityvalidation(),
-            reverse_sql=drop_policy(
-                "auth_users_can_read_surveys_territorialauthorityvalidation",
-                "surveys_territorialauthorityvalidation",
-            ),
-        ),
-        migrations.RunSQL(
-            sql=policy_auth_users_can_update_table_surveys_territorialauthorityvalidation(),
-            reverse_sql=drop_policy(
-                "auth_users_can_update_table_surveys_territorialauthorityvalidation",
-                "surveys_territorialauthorityvalidation",
             ),
         ),
     ]
