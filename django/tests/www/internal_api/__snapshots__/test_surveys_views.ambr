@@ -1,0 +1,43 @@
+# serializer version: 1
+# name: TestInternalApiSurveyViews.test_list
+  dict({
+    'count': 2,
+    'next': None,
+    'num_pages': 1,
+    'previous': None,
+    'results': list([
+      dict({
+        'id': 1,
+        'respondant': None,
+        'responded_at': None,
+        'territorial_authority': dict({
+          'codeInsee': '',
+          'departementCode': '30',
+          'id': '253000020_SMO',
+          'intercommunaliteCode': '',
+          'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
+          'regionCode': '76',
+          'siren': '253000020',
+          'type': 'SMO',
+        }),
+        'validated': False,
+      }),
+      dict({
+        'id': 2,
+        'respondant': None,
+        'responded_at': None,
+        'territorial_authority': dict({
+          'codeInsee': '',
+          'departementCode': '30',
+          'id': '253000020_SMO',
+          'intercommunaliteCode': '',
+          'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
+          'regionCode': '76',
+          'siren': '253000020',
+          'type': 'SMO',
+        }),
+        'validated': False,
+      }),
+    ]),
+  })
+# ---
