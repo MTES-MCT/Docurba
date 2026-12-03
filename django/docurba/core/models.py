@@ -1222,6 +1222,13 @@ class EventType(models.Model):
     impact = models.CharField(
         blank=True, default="", db_default="", choices=core_enums.ProcedureStatusChoices
     )
+    category = models.CharField(
+        verbose_name="categorie",
+        blank=True,
+        default="",
+        db_default="",
+        choices=core_enums.EventCategory,
+    )
     sudocuh_name = models.CharField(
         verbose_name="nom sudocuh", blank=True, default="", db_default=""
     )
