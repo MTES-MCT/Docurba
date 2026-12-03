@@ -42,7 +42,7 @@ export default ({ $axios, $user }, inject) => {
       const { data, error } = await nuxtAxios(path, {
         ...config,
         headers: {
-          'Supabase-Authorization': $user.supabase_access_token || undefined,
+          'Supabase-Authorization': (config.user || $user).supabase_access_token || undefined,
           ...(config.headers ?? {})
         }
       })
