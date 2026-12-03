@@ -423,6 +423,7 @@ class EventTypeAdmin(admin.ModelAdmin):
         "sudocuh_name",
         "is_structuring",
         "impact",
+        "category",
         "scope_list",
         "scope_sugg",
         "is_active",
@@ -432,6 +433,7 @@ class EventTypeAdmin(admin.ModelAdmin):
     list_editable = (
         "is_structuring",
         "impact",
+        "category",
         "scope_list",
         "scope_sugg",
         "is_active",
@@ -443,7 +445,7 @@ class EventTypeAdmin(admin.ModelAdmin):
         "sudocuh_name",
         *list_editable,
     )
-    list_filter = ("document_type", "is_structuring", "impact", "is_active")
+    list_filter = ("document_type", "is_structuring", "impact", "category", "is_active")
     search_fields = ("name", "sudocuh_name", "sudocuh_code")
 
     def get_queryset(self, request) -> models.QuerySet:
