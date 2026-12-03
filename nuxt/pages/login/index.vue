@@ -34,7 +34,7 @@
           Vous représentez...
         </div>
       </v-col>
-      <v-col cols="5.5">
+      <v-col cols="12">
         <v-card flat class="border-light fill-height d-flex flex-column">
           <v-card-title>Les territoires</v-card-title>
           <v-card-text>
@@ -56,12 +56,61 @@
           </v-card-actions>
         </v-card>
       </v-col>
-      <v-col cols="1" class="d-flex align-center justify-center">
+      <v-col cols="12" class="d-flex align-center justify-center">
         <div class="text-h2">
           Ou
         </div>
       </v-col>
-      <v-col cols="5.5">
+      <v-col cols="12">
+        <v-card flat class="border-light fill-height d-flex flex-column">
+          <v-card-title>La Région Île-de-France</v-card-title>
+          <v-card-text>
+            <p>
+              Vous êtes un chargé de mission de la Région Île-de-France en charge du suivi des procédures d’élaboration et d’évolution des documents d’urbanisme
+            </p>
+            <div>
+              Après vérification de votre accès, vous pourrez naviguer dans votre espace personnalisé.
+            </div>
+          </v-card-text>
+          <v-card-actions class="mt-auto">
+            <v-spacer />
+            <v-btn
+              class="no-text-transform"
+              color="primary"
+              depressed
+              tile
+              :to="{
+                name:'login-regions-code_region-inscription',
+                params: {
+                  code_region: '11'
+                }
+              }"
+            >
+              Créer un compte Île-de-France
+            </v-btn>
+            <v-btn
+              class="no-text-transform"
+              color="primary"
+              outlined
+              tile
+              :to="{
+                name:'login-regions-code_region-connexion',
+                params: {
+                  code_region: '11'
+                }
+              }"
+            >
+              Me connecter
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-col>
+      <v-col cols="12" class="d-flex align-center justify-center">
+        <div class="text-h2">
+          Ou
+        </div>
+      </v-col>
+      <v-col cols="12">
         <v-card flat class="border-light">
           <v-card-title>Les services de l’État</v-card-title>
           <v-card-text>

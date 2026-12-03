@@ -3,6 +3,7 @@
 // const fs = require('fs')
 const _ = require('lodash')
 const pipedrive = require('pipedrive')
+const regions = require('../../assets/data/Regions.json')
 
 const defaultClient = pipedrive.ApiClient.instance
 
@@ -325,6 +326,38 @@ module.exports = {
     const dealIdToUpdate = personDeals.filter(e => e.stage_id === from)[0]?.id
     console.log('dealIdToUpdate: ', dealIdToUpdate)
     if (dealIdToUpdate) { await this.updateDeal(dealIdToUpdate, { stage_id: to }) }
+  },
+  async signupRegion ({ email, firstname, lastname, regionCode }) {
+    if (!process.env.PIPEDRIVE_API_KEY) {
+      console.log('The PIPEDRIVE_API_KEY environment variable is not defined.')
+
+      return
+    }
+
+    const found = await this.findPerson(email)
+
+    if (found.person) {
+      return
+    }
+
+    console.log('Person not found, creating one')
+
+    const person = await this.addPerson({
+      email,
+      firstname,
+      lastname
+    })
+    const region = regions.find(({ code }) => code === regionCode) || {
+      code: '',
+      iso: '',
+      name: ''
+    }
+
+    await this.addDeal({
+      title: `PPA de la Région ${region.name} (${region.code})`,
+      personId: person.id,
+      stageId: this.COLLECTIVITE_DEAL.TRY_INSCRIPTION
+    })
   },
   async signupStateAgent (userData) {
     if (!process.env.PIPEDRIVE_API_KEY) {
