@@ -1530,6 +1530,7 @@ class Adhesion(models.Model):
         on_delete=models.CASCADE,
         related_name="to_collectivite_through",
         verbose_name="groupement",
+        to_field="old_id",
     )
     to_collectivite_uuid = models.UUIDField(null=True)
     to_collectivite = models.ForeignKey(
@@ -1537,6 +1538,7 @@ class Adhesion(models.Model):
         on_delete=models.RESTRICT,
         related_name="from_collectivite_through",
         verbose_name="membre",
+        to_field="old_id",
     )
 
     class Meta:
@@ -1630,13 +1632,14 @@ class CollectiviteQuerySet(models.QuerySet):
 
 
 class Collectivite(models.Model):
-    id = models.CharField(primary_key=True)  # Au format code_type
-    old_id = models.CharField()  # Au format code_type
+    id = models.CharField()  # Au format code_type
+    old_id = models.CharField(unique=True)  # Au format code_type
     uuid = models.UUIDField(
         max_length=36,
         unique=True,
         default=uuid.uuid4,
         editable=False,
+        primary_key=True,
     )
     code_insee_unique = models.CharField(  # noqa: DJ001
         unique=True,
@@ -1767,6 +1770,7 @@ class Commune(Collectivite):
         on_delete=models.CASCADE,
         parent_link=True,
         primary_key=True,
+        to_field="old_id",
     )
     collectivite_ptr_uuid = models.UUIDField(null=True)
     intercommunalite_uuid = models.UUIDField(null=True)
@@ -1775,6 +1779,7 @@ class Commune(Collectivite):
         models.DO_NOTHING,
         null=True,
         related_name="communes",
+        to_field="old_id",
     )
     nouvelle_uuid = models.UUIDField(null=True)
     nouvelle = models.ForeignKey(
@@ -2186,19 +2191,19 @@ class MaterializedViewFlatMembership(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
-    member_uuid = models.UUIDField(null=True)
     member = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
         related_name="flat_groups_through",
         verbose_name="Membre",
+        to_field="old_id",
     )
-    group_uuid = models.UUIDField(null=True)
     group = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
         related_name="flat_members_through",
         verbose_name="Groupement",
+        to_field="old_id",
     )
     member_type = models.CharField(choices=core_enums.TypeCollectivite.choices)
     group_type = models.CharField(choices=core_enums.TypeCollectivite.choices)
