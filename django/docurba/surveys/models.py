@@ -30,7 +30,10 @@ class ProcedureSurvey(models.Model):
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     responded_at = models.DateTimeField("répondu le", null=True)
 
+    # We don't need to store the old collectivite code as
+    # every collectivite was referenced in core_collectivite.
     # Despite its name, it's a SIREN or an INSEE.
+    collectivite_uuid = models.UUIDField(null=True)
     collectivite_code = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
