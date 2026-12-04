@@ -1,5 +1,6 @@
 import logging
 import operator
+import uuid
 from collections.abc import Iterable
 from datetime import datetime
 from enum import IntEnum, StrEnum, auto
@@ -400,7 +401,10 @@ class Procedure(models.Model):
         choices=core_enums.ProcedureType, default=core_enums.ProcedureType.ELABORATION
     )  # TextField in DB.
     numero = models.CharField(blank=True, null=True)  # noqa: DJ001 # TextField in DB.
+    # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
+    old_collectivite_porteuse_code = models.CharField(blank=True)
     # To be renamed `territorial authority holder`
+    collectivite_porteuse_uuid = models.UUIDField(null=True)
     collectivite_porteuse = models.ForeignKey(
         "Collectivite",
         models.DO_NOTHING,
@@ -1044,6 +1048,9 @@ class Project(models.Model):
     name = models.CharField(blank=True, null=True)  # noqa: DJ001
     test = models.BooleanField(blank=True, null=True)
 
+    # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
+    old_collectivite_code = models.CharField(blank=True)
+    collectivite_uuid = models.UUIDField(null=True)
     collectivite = models.ForeignKey(
         "core.Collectivite",
         blank=True,
@@ -1052,6 +1059,9 @@ class Project(models.Model):
         related_name="projects",
         to_field="code_insee_unique",
     )
+    # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
+    old_collectivite_porteuse_code = models.CharField(blank=True)
+    collectivite_porteuse_uuid = models.UUIDField(null=True)
     collectivite_porteuse = models.ForeignKey(
         "core.Collectivite",
         blank=True,
@@ -1552,12 +1562,16 @@ class Departement(models.Model):
 
 
 class Adhesion(models.Model):
+    from_collectivite_uuid = models.UUIDField(null=True)
+    old_from_collectivite_id = models.CharField(unique=True)
     from_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.CASCADE,
         related_name="to_collectivite_through",
         verbose_name="groupement",
     )
+    to_collectivite_uuid = models.UUIDField(null=True)
+    old_to_collectivite_id = models.CharField(unique=True)
     to_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.RESTRICT,
@@ -1623,6 +1637,13 @@ class CollectiviteQuerySet(models.QuerySet):
 
 class Collectivite(models.Model):
     id = models.CharField(primary_key=True)  # Au format code_type
+    old_id = models.CharField()  # Au format code_type
+    uuid = models.UUIDField(
+        max_length=36,
+        unique=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
     code_insee_unique = models.CharField(  # noqa: DJ001
         unique=True,
         null=True,
@@ -1734,9 +1755,23 @@ class CommuneQuerySet(models.QuerySet):
 
 
 class Commune(Collectivite):
-    intercommunalite = models.ForeignKey(
-        Collectivite, models.DO_NOTHING, null=True, related_name="communes"
+    old_collectivite_ptr_id = models.CharField()  # Au format code_type
+    collectivite_ptr = models.OneToOneField(
+        "core.Collectivite",
+        on_delete=models.CASCADE,
+        parent_link=True,
+        primary_key=True,
     )
+    collectivite_ptr_uuid = models.UUIDField(null=True)
+    intercommunalite_uuid = models.UUIDField(null=True)
+    intercommunalite = models.ForeignKey(
+        "core.Collectivite",
+        models.DO_NOTHING,
+        null=True,
+        blank=True,
+        related_name="communes",
+    )
+    nouvelle_uuid = models.UUIDField(null=True)
     nouvelle = models.ForeignKey(
         "self", models.DO_NOTHING, null=True, related_name="deleguee"
     )
@@ -1941,6 +1976,7 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
         output_field=models.TextField(),
         db_persist=True,
     )
+    commune_uuid = models.UUIDField(null=True)
     commune = models.ForeignObject(
         "core.Commune",
         from_fields=["commune_id"],
@@ -1951,6 +1987,7 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
     procedure = models.ForeignKey(
         Procedure, models.CASCADE, related_name="perimetre_through"
     )
+    old_collectivite_code = models.CharField(blank=True)
     collectivite_code = models.TextField(
         verbose_name="Code collectivité",
     )
@@ -2140,12 +2177,14 @@ class MaterializedViewFlatMembership(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
+    member_uuid = models.UUIDField(null=True)
     member = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
         related_name="flat_groups_through",
         verbose_name="Membre",
     )
+    group_uuid = models.UUIDField(null=True)
     group = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
