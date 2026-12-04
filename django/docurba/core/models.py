@@ -1633,7 +1633,7 @@ class CollectiviteQuerySet(models.QuerySet):
 
 class Collectivite(models.Model):
     id = models.CharField()  # Au format code_type
-    old_id = models.CharField(unique=True)  # Au format code_type
+    old_id = models.CharField()  # Au format code_type
     uuid = models.UUIDField(
         max_length=36,
         unique=True,
