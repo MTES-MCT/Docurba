@@ -3,7 +3,8 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest
 from rest_framework import authentication, exceptions
-from supabase import Client, ClientOptions, create_client
+from supabase import Client, ClientOptions
+from supabase.httpx import create_client
 from supabase_auth.errors import AuthApiError, AuthSessionMissingError, UserDoesntExist
 
 from docurba.users.models import Profile
