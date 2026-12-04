@@ -16,8 +16,7 @@ dependencies = [
     "supabase>=2.34.1",
     "django-sendgrid-v5", # https://github.com/sklarsa/django-sendgrid-v5
     "tenacity", # https://github.com/jd/tenacity
-    # http2 is required by the supabase dependency.
-    "httpx[http2]", # https://github.com/encode/httpx
+    "httpx", # https://github.com/encode/httpx
 ]
 
 [project.optional-dependencies]
