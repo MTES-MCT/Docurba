@@ -18,9 +18,16 @@ def commune__fill_collectivite_ptr_uuid(apps, schema_director) -> None:  # noqa:
                 id=models.OuterRef("intercommunalite_id")
             ).values("uuid")[:1]
         )
+    ).annotate(
+        new_nouvelle_uuid=models.Subquery(
+            Collectivite.objects.filter(id=models.OuterRef("nouvelle_id")).values(
+                "uuid"
+            )[:1]
+        )
     ).update(
         collectivite_ptr_uuid=models.F("new_collectivite_uuid"),
         intercommunalite_uuid=models.F("new_intercommunalite_uuid"),
+        nouvelle_uuid=models.F("new_nouvelle_uuid"),
     )
 
 
@@ -36,6 +43,21 @@ def procedure__fill_collectivite_uuid(apps, schema_director) -> None:  # noqa: A
     ).update(
         collectivite_porteuse_uuid=models.F("new_collectivite_porteuse_uuid"),
         old_collectivite_porteuse_code=models.F("collectivite_porteuse_id"),
+    )
+
+
+def communeprocedure__fill_commune_uuid(apps, schema_director) -> None:  # noqa: ANN001, ARG001
+    CommuneProcedure = apps.get_model("core", "CommuneProcedure")
+    Collectivite = apps.get_model("core", "Collectivite")
+    CommuneProcedure.objects.annotate(
+        new_commune_uuid=models.Subquery(
+            Collectivite.objects.filter(id=models.OuterRef("commune_id")).values(
+                "uuid"
+            )[:1]
+        )
+    ).update(
+        commune_uuid=models.F("new_commune_uuid"),
+        old_collectivite_code=models.F("collectivite_code"),
     )
 
 
@@ -99,6 +121,11 @@ class Migration(migrations.Migration):
             name="intercommunalite_uuid",
             field=models.UUIDField(null=True),
         ),
+        migrations.AddField(
+            model_name="commune",
+            name="nouvelle_uuid",
+            field=models.UUIDField(null=True),
+        ),
         migrations.RunPython(
             code=commune__fill_collectivite_ptr_uuid,
             reverse_code=migrations.RunPython.noop,
@@ -156,6 +183,21 @@ class Migration(migrations.Migration):
         ),
         migrations.RunPython(
             code=adhesion__fill_collectivite_uuid,
+            reverse_code=migrations.RunPython.noop,
+            elidable=True,
+        ),
+        migrations.AddField(
+            model_name="communeprocedure",
+            name="commune_uuid",
+            field=models.UUIDField(null=True),
+        ),
+        migrations.AddField(
+            model_name="communeprocedure",
+            name="old_collectivite_code",
+            field=models.CharField(blank=True),
+        ),
+        migrations.RunPython(
+            code=communeprocedure__fill_commune_uuid,
             reverse_code=migrations.RunPython.noop,
             elidable=True,
         ),

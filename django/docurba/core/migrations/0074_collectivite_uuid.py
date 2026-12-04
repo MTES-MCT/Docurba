@@ -41,4 +41,15 @@ class Migration(migrations.Migration):
             name="old_id",
             field=models.CharField(),
         ),
+        migrations.AlterField(
+            model_name="commune",
+            name="collectivite_ptr",
+            field=models.OneToOneField(
+                on_delete=models.deletion.CASCADE,
+                parent_link=True,
+                primary_key=True,
+                serialize=False,
+                to="core.collectivite",
+            ),
+        ),
     ]
