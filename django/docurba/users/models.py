@@ -131,6 +131,9 @@ class Profile(models.Model):
         blank=True,
         null=True,
     )
+    # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
+    old_collectivite_code = models.CharField(blank=True)
+    collectivite_uuid = models.UUIDField(null=True)
     collectivite = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
