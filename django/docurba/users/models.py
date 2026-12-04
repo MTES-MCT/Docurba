@@ -131,13 +131,12 @@ class Profile(models.Model):
         blank=True,
         null=True,
     )
+    # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
+    old_collectivite_code = models.CharField(blank=True)
     collectivite = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
-        db_constraint=False,
         null=True,
-        blank=True,
-        to_field="code_insee_unique",
     )
     tel = models.CharField(verbose_name="Téléphone", blank=True, null=True)  # noqa: DJ001
     verified = models.BooleanField(verbose_name="Vérifié", default=False)
@@ -186,7 +185,6 @@ class Profile(models.Model):
 
     class Meta:
         # Table created by a pre_migrate signal in apps.py.
-        managed = False
         db_table = "profiles"
         verbose_name = "profil"
 
