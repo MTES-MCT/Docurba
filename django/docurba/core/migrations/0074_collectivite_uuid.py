@@ -13,6 +13,11 @@ def gen_uuid(apps, schema_editor) -> None:  # noqa: ANN001, ARG001
         row.save(update_fields=["old_id", "uuid"])
 
 
+def gen_uuid_ptr(apps, schema_editor) -> None:  # noqa: ANN001, ARG001
+    Commune = apps.get_model("core", "Commune")
+    Commune.objects.update(old_collectivite_ptr_id=models.F("collectivite_ptr_id"))
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0073_alter_event_auto_now"),
@@ -41,6 +46,7 @@ class Migration(migrations.Migration):
             name="old_id",
             field=models.CharField(),
         ),
+        # Declare the field in the model to alter it later.
         migrations.AlterField(
             model_name="commune",
             name="collectivite_ptr",
@@ -51,5 +57,16 @@ class Migration(migrations.Migration):
                 serialize=False,
                 to="core.collectivite",
             ),
+        ),
+        migrations.AddField(
+            model_name="commune",
+            name="old_collectivite_ptr_id",
+            field=models.CharField(null=True),
+        ),
+        migrations.RunPython(gen_uuid_ptr, reverse_code=migrations.RunPython.noop),
+        migrations.AlterField(
+            model_name="commune",
+            name="old_collectivite_ptr_id",
+            field=models.CharField(),
         ),
     ]

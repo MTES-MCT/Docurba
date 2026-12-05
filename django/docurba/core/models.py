@@ -1765,6 +1765,7 @@ class CommuneQuerySet(models.QuerySet):
 
 
 class Commune(Collectivite):
+    old_collectivite_ptr_id = models.CharField()  # Au format code_type
     collectivite_ptr = models.OneToOneField(
         "core.Collectivite",
         on_delete=models.CASCADE,
@@ -1775,7 +1776,7 @@ class Commune(Collectivite):
     collectivite_ptr_uuid = models.UUIDField(null=True)
     intercommunalite_uuid = models.UUIDField(null=True)
     intercommunalite = models.ForeignKey(
-        Collectivite,
+        "core.Collectivite",
         models.DO_NOTHING,
         null=True,
         related_name="communes",
