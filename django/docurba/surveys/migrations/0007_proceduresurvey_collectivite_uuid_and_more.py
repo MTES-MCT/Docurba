@@ -17,8 +17,11 @@ def fill_collectivite_uuid(apps, schema_director) -> None:  # noqa: ANN001, ARG0
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0074_collectivite_uuid"),
         ("surveys", "0006_alter_proceduresurvey_survey"),
+        ("core", "0074_collectivite_uuid"),
+    ]
+    run_before = [
+        ("core", "0079_rename_cols"),
     ]
 
     operations = [
