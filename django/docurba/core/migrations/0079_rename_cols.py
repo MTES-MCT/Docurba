@@ -50,6 +50,40 @@ class Migration(migrations.Migration):
             old_name="uuid",
             new_name="id",
         ),
+        # Commune
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunSQL(
+                    sql="ALTER TABLE core_commune DROP COLUMN collectivite_ptr_id; ALTER TABLE core_commune ADD COLUMN collectivite_ptr_id UUID;",
+                    reverse_sql="ALTER TABLE core_communes alter column collectivite_ptr_id SET DATA TYPE VARCHAR REFERENCES core_collectivite(old_id)",
+                ),
+                migrations.RunPython(
+                    code=commune__fill_collectivite_ptr,
+                    reverse_code=migrations.RunPython.noop,
+                    elidable=True,
+                ),
+                migrations.RunSQL(
+                    sql="ALTER TABLE core_commune ADD CONSTRAINT collectivite_ptr_id_unique UNIQUE (collectivite_ptr_id);",
+                    reverse_sql="ALTER TABLE core_commune DROP CONSTRAINT collectivite_ptr_id_unique;",
+                ),
+            ],
+            state_operations=[],
+        ),
+        migrations.AlterField(
+            model_name="commune",
+            name="collectivite_ptr",
+            field=models.OneToOneField(
+                on_delete=models.deletion.CASCADE,
+                parent_link=True,
+                primary_key=True,
+                serialize=False,
+                to="core.collectivite",
+            ),
+        ),
+        migrations.RemoveField(
+            model_name="commune",
+            name="collectivite_ptr_uuid",
+        ),
         # Commune.nouvelle
         migrations.RemoveField(
             model_name="commune",
@@ -70,7 +104,7 @@ class Migration(migrations.Migration):
                 to="core.commune",
             ),
         ),
-        # Commune.intercommunalite
+        # # Commune.intercommunalite
         migrations.RemoveField(
             model_name="commune",
             name="intercommunalite",
@@ -90,34 +124,7 @@ class Migration(migrations.Migration):
                 related_name="communes",
             ),
         ),
-        # Commune
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(
-                    code=commune__fill_collectivite_ptr,
-                    reverse_code=migrations.RunPython.noop,
-                    elidable=True,
-                ),
-            ],
-            state_operations=[
-                migrations.AlterField(
-                    model_name="commune",
-                    name="collectivite_ptr",
-                    field=models.OneToOneField(
-                        on_delete=models.deletion.CASCADE,
-                        parent_link=True,
-                        primary_key=True,
-                        serialize=False,
-                        to="core.collectivite",
-                    ),
-                ),
-            ],
-        ),
-        migrations.RemoveField(
-            model_name="commune",
-            name="collectivite_ptr_uuid",
-        ),
-        # CommuneProcedure
+        # # CommuneProcedure
         migrations.RemoveField(
             model_name="communeprocedure",
             name="commune",
@@ -140,44 +147,106 @@ class Migration(migrations.Migration):
                 related_name="procedures_through",
             ),
         ),
+        # After refreshing the database
         # Adhesion.from_collectivite
+        # migrations.RemoveField(
+        #     model_name="adhesion",
+        #     name="from_collectivite",
+        # ),
+        # migrations.RenameField(
+        #     model_name="adhesion",
+        #     old_name="from_collectivite_uuid",
+        #     new_name="from_collectivite",
+        # ),
+        # migrations.AlterField(
+        #     model_name="adhesion",
+        #     name="from_collectivite",
+        #     field=models.ForeignKey(
+        #         "core.Collectivite",
+        #         on_delete=models.CASCADE,
+        #         related_name="to_collectivite_through",
+        #         verbose_name="groupement",
+        #     ),
+        # ),
+        # # Adhesion.to_collectivite
+        # migrations.RemoveField(
+        #     model_name="adhesion",
+        #     name="to_collectivite",
+        # ),
+        # migrations.RenameField(
+        #     model_name="adhesion",
+        #     old_name="to_collectivite_uuid",
+        #     new_name="to_collectivite",
+        # ),
+        # migrations.AlterField(
+        #     model_name="adhesion",
+        #     name="to_collectivite",
+        #     field=models.ForeignKey(
+        #         "core.Collectivite",
+        #         on_delete=models.RESTRICT,
+        #         related_name="from_collectivite_through",
+        #         verbose_name="membre",
+        #     ),
+        # ),
+        # # Project collectivite
         migrations.RemoveField(
-            model_name="adhesion",
-            name="from_collectivite",
+            model_name="project",
+            name="collectivite",
         ),
         migrations.RenameField(
-            model_name="adhesion",
-            old_name="from_collectivite_uuid",
-            new_name="from_collectivite",
+            model_name="project",
+            old_name="collectivite_uuid",
+            new_name="collectivite",
         ),
         migrations.AlterField(
-            model_name="adhesion",
-            name="from_collectivite",
+            model_name="project",
+            name="collectivite",
             field=models.ForeignKey(
                 "core.Collectivite",
-                on_delete=models.CASCADE,
-                related_name="to_collectivite_through",
-                verbose_name="groupement",
+                blank=True,
+                null=True,
+                on_delete=models.DO_NOTHING,
+                related_name="projects",
             ),
         ),
-        # Adhesion.to_collectivite
+        # # Project collectivite_porteuse
         migrations.RemoveField(
-            model_name="adhesion",
-            name="to_collectivite",
+            model_name="project",
+            name="collectivite_porteuse",
         ),
         migrations.RenameField(
-            model_name="adhesion",
-            old_name="to_collectivite_uuid",
-            new_name="to_collectivite",
+            model_name="project",
+            old_name="collectivite_porteuse_uuid",
+            new_name="collectivite_porteuse",
         ),
         migrations.AlterField(
-            model_name="adhesion",
-            name="to_collectivite",
+            model_name="project",
+            name="collectivite_porteuse",
             field=models.ForeignKey(
                 "core.Collectivite",
-                on_delete=models.RESTRICT,
-                related_name="from_collectivite_through",
-                verbose_name="membre",
+                blank=True,
+                null=True,
+                on_delete=models.DO_NOTHING,
+                related_name="owned_projects",
+            ),
+        ),
+        # # Procedure
+        migrations.RemoveField(
+            model_name="procedure",
+            name="collectivite_porteuse",
+        ),
+        migrations.RenameField(
+            model_name="procedure",
+            old_name="collectivite_porteuse_uuid",
+            new_name="collectivite_porteuse",
+        ),
+        migrations.AlterField(
+            model_name="procedure",
+            name="collectivite_porteuse",
+            field=models.ForeignKey(
+                "core.Collectivite",
+                models.DO_NOTHING,
+                null=True,
             ),
         ),
         # Last step.

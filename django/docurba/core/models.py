@@ -415,14 +415,11 @@ class Procedure(models.Model):
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
     old_collectivite_porteuse_code = models.CharField(blank=True)
     # To be renamed `territorial authority holder`
-    collectivite_porteuse_uuid = models.UUIDField(null=True)
     collectivite_porteuse = models.ForeignKey(
-        "Collectivite",
+        "core.Collectivite",
         models.DO_NOTHING,
-        db_constraint=False,
         null=True,
-        to_field="code_insee_unique",
-    )  # NOTE(cms): replace me by collectivite.uuid after this pull request.
+    )
     created_at = models.DateTimeField(db_default=TransactionNow(), null=True)
     last_updated_at = models.DateTimeField(db_default=TransactionNow(), null=True)
     # Procedure updated "in cascade" when the parent procedure is.
@@ -1013,25 +1010,21 @@ class Project(models.Model):
 
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
     old_collectivite_code = models.CharField(blank=True)
-    collectivite_uuid = models.UUIDField(null=True)
     collectivite = models.ForeignKey(
         "core.Collectivite",
         blank=True,
         null=True,
         on_delete=models.DO_NOTHING,
         related_name="projects",
-        to_field="code_insee_unique",
     )
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
     old_collectivite_porteuse_code = models.CharField(blank=True)
-    collectivite_porteuse_uuid = models.UUIDField(null=True)
     collectivite_porteuse = models.ForeignKey(
         "core.Collectivite",
         blank=True,
         null=True,
         on_delete=models.DO_NOTHING,
         related_name="owned_projects",
-        to_field="code_insee_unique",
     )
     epci = models.JSONField(blank=True, null=True)
     current_perimetre = ArrayField(
@@ -1524,21 +1517,17 @@ class Departement(models.Model):
 
 
 class Adhesion(models.Model):
-    from_collectivite_uuid = models.UUIDField(null=True)
     from_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.CASCADE,
         related_name="to_collectivite_through",
         verbose_name="groupement",
-        to_field="old_id",
     )
-    to_collectivite_uuid = models.UUIDField(null=True)
     to_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.RESTRICT,
         related_name="from_collectivite_through",
         verbose_name="membre",
-        to_field="old_id",
     )
 
     class Meta:

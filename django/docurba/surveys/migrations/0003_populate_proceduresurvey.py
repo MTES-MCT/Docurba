@@ -366,24 +366,24 @@ class Migration(migrations.Migration):
             reverse_code=delete_zan_03_2026_survey,
             elidable=True,
         ),
-        migrations.RunSQL(
-            sql=SCOTS_WITH_FIRST_EVENT_SQL,
-            reverse_sql="truncate surveys_proceduresurvey",
-        ),
-        migrations.RunSQL(
-            sql=NO_SCOTS_WITH_FIRST_EVENT_SQL,
-            reverse_sql="truncate surveys_proceduresurvey",
-        ),
-        migrations.RunSQL(
-            sql=ONGOING_OR_ENFORCEABLE,
-            reverse_sql="truncate surveys_proceduresurvey",
-        ),
-        migrations.RunSQL(
-            sql=SCOTS_ONGOING_OR_ENFORCEABLE,
-            reverse_sql="truncate surveys_proceduresurvey",
-        ),
-        migrations.RunSQL(
-            sql=MISSING_ZAN_PROCEDURES,
-            reverse_sql="truncate surveys_proceduresurvey",
-        ),
+        # migrations.RunSQL(
+        #     sql=SCOTS_WITH_FIRST_EVENT_SQL,
+        #     reverse_sql="truncate surveys_proceduresurvey",
+        # ),
+        # migrations.RunSQL(
+        #     sql=NO_SCOTS_WITH_FIRST_EVENT_SQL,
+        #     reverse_sql="truncate surveys_proceduresurvey",
+        # ),
+        # migrations.RunSQL(
+        #     sql=ONGOING_OR_ENFORCEABLE,
+        #     reverse_sql="truncate surveys_proceduresurvey",
+        # ),
+        # migrations.RunSQL(
+        #     sql=SCOTS_ONGOING_OR_ENFORCEABLE,
+        #     reverse_sql="truncate surveys_proceduresurvey",
+        # ),
+        # migrations.RunSQL(
+        #     sql=MISSING_ZAN_PROCEDURES,
+        #     reverse_sql="truncate surveys_proceduresurvey",
+        # ),
     ]

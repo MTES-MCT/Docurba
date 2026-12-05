@@ -58,7 +58,7 @@ class CollectiviteTypeFilter(admin.SimpleListFilter):
     def queryset(self, request, queryset) -> models.QuerySet[Any]:
         if not self.value():
             return queryset
-        return queryset.filter(collectivite_code__type=self.value())
+        return queryset.filter(collectivite__type=self.value())
 
 
 @admin.register(ProcedureSurvey)
@@ -71,7 +71,7 @@ class ProcedureSurveyAdmin(admin.ModelAdmin):
         "procedure",
     )
     raw_id_fields = ("respondant",)
-    autocomplete_fields = ("collectivite_code",)
+    autocomplete_fields = ("collectivite",)
     fields = (
         "departements",
         "is_validated",
@@ -81,7 +81,7 @@ class ProcedureSurveyAdmin(admin.ModelAdmin):
     )
     search_fields = (
         "procedure__id",
-        "collectivite_code__code_insee_unique",
+        "collectivite__code_insee_unique",
         "respondant__email",
     )
     list_filter = ("is_validated", DepartementsFilter, CollectiviteTypeFilter)
@@ -91,7 +91,7 @@ class ProcedureSurveyAdmin(admin.ModelAdmin):
         return queryset.select_related(
             "procedure",
             "survey",
-            "collectivite_code",
+            "collectivite",
             "procedure__collectivite_porteuse",
             "respondant",
         ).prefetch_related("procedure__perimetre")
