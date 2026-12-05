@@ -1986,7 +1986,7 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
     commune = models.ForeignObject(
         "core.Commune",
         from_fields=["commune_id"],
-        to_fields=["collectivite_ptr_id"],
+        to_fields=["old_collectivite_ptr_id"],
         on_delete=models.DO_NOTHING,
         related_name="procedures_through",
     )

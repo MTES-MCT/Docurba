@@ -16,6 +16,12 @@ class Migration(migrations.Migration):
             name="old_id",
             field=models.CharField(unique=True),
         ),
+        # It needs to be unique to be referenced as a primary key.
+        migrations.AlterField(
+            model_name="commune",
+            name="old_collectivite_ptr_id",
+            field=models.CharField(unique=True),
+        ),
         migrations.AlterField(
             model_name="adhesion",
             name="from_collectivite",
@@ -59,6 +65,17 @@ class Migration(migrations.Migration):
                 serialize=False,
                 to="core.collectivite",
                 to_field="old_id",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="communeprocedure",
+            name="commune",
+            field=models.ForeignObject(
+                "core.Commune",
+                from_fields=["commune_id"],
+                to_fields=["old_collectivite_ptr_id"],
+                on_delete=models.DO_NOTHING,
+                related_name="procedures_through",
             ),
         ),
     ]
