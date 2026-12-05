@@ -57,6 +57,17 @@ class Migration(migrations.Migration):
         ),
         migrations.AlterField(
             model_name="commune",
+            name="nouvelle",
+            field=models.ForeignKey(
+                null=True,
+                on_delete=django.db.models.deletion.DO_NOTHING,
+                related_name="communes",
+                to="core.commune",
+                to_field="old_collectivite_ptr_id",
+            ),
+        ),
+        migrations.AlterField(
+            model_name="commune",
             name="collectivite_ptr",
             field=models.OneToOneField(
                 on_delete=django.db.models.deletion.CASCADE,
