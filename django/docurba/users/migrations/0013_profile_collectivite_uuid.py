@@ -24,6 +24,10 @@ class Migration(migrations.Migration):
         ("users", "0012_remove_profile_collectivite_id_profile_collectivite_and_more"),
     ]
 
+    run_before = [
+        ("core", "0079_rename_cols"),
+    ]
+
     operations = [
         migrations.AddField(
             model_name="profile",
