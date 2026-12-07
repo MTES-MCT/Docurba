@@ -691,6 +691,7 @@ class TestProcedureList:
             type="Délibération d'approbation",
             event_type__name="Délibération d'approbation",
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            event_type__category=core_enums.EventCategory.APPROBATION,
             date_evenement=now - timedelta(days=1),
         )
         core_factories.EventFactory(
@@ -699,6 +700,7 @@ class TestProcedureList:
             type="Prescription",
             event_type__name="Prescription",
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
             date_evenement=now - timedelta(days=2),
         )
         # Last event but without impact
@@ -707,6 +709,7 @@ class TestProcedureList:
             procedure=procedure,
             type="Porter à connaissance",
             event_type__name="Porter à connaissance",  # no impact
+            event_type__category=core_enums.EventCategory.PORTER_A_CONNAISSANCE,
             date_evenement=now - timedelta(hours=1),
         )
 
