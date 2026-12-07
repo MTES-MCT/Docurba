@@ -803,6 +803,29 @@ class Procedure(models.Model):
             default=None,
         )
 
+    def last_event_from_category(
+        self,
+        category: core_enums.EventCategory,
+        *,
+        include_after_date_pivot: bool = False,
+    ) -> "Event | None":
+        if self.parente_id:
+            return None
+
+        categorized_events = (
+            event
+            for event in self.event_set.all()
+            if event.is_relevant
+            and event.event_type_id is not None
+            and event.event_type.category == category
+            and (include_after_date_pivot or event.date_evenement <= self.date_pivot)
+        )
+        return max(
+            categorized_events,
+            key=attrgetter("date_evenement"),
+            default=None,
+        )
+
     def compute_status(self) -> core_enums.ProcedureStatusChoices | None:
         if self.parente_id:
             return None
@@ -812,44 +835,50 @@ class Procedure(models.Model):
             return self.INITIAL_STATUS
         return core_enums.ProcedureStatusChoices(last_event.event_type.impact)
 
-    def _date(self, event_type: EventCategory) -> datetime | None:
-        self._process_events()
-        event = getattr(self, event_type, None)
-        if not event:
-            return None
-        return event.date_evenement
+    def _date(
+        self,
+        category: core_enums.EventCategory,
+        *,
+        include_after_date_pivot: bool = False,
+    ) -> datetime | None:
+        last_event = self.last_event_from_category(
+            category, include_after_date_pivot=include_after_date_pivot
+        )
+        return last_event.date_evenement if last_event else None
 
     @property
     def date_approbation(self) -> datetime | None:
-        return self._date(EventCategory.APPROUVE)
+        return self._date(core_enums.EventCategory.APPROBATION)
 
     @property
     def date_prescription(self) -> datetime | None:
-        return self._date(EventCategory.PRESCRIPTION)
+        return self._date(core_enums.EventCategory.PRESCRIPTION)
 
     @property
     def date_publication_perimetre(self) -> datetime | None:
-        return self._date(EventCategory.PUBLICATION_PERIMETRE)
+        return self._date(core_enums.EventCategory.PUBLICATION_PERIMETRE)
 
     @property
     def date_arret_projet(self) -> datetime | None:
-        return self._date(EventCategory.ARRET_DE_PROJET)
+        return self._date(core_enums.EventCategory.ARRET_DE_PROJET)
 
     @property
     def date_fin_echeance(self) -> datetime | None:
-        return self._date(EventCategory.FIN_ECHEANCE)
+        return self._date(
+            core_enums.EventCategory.FIN_ECHEANCE, include_after_date_pivot=True
+        )
 
     @property
     def date_porter_a_connaissance(self) -> datetime | None:
-        return self._date(EventCategory.PORTER_A_CONNAISSANCE)
+        return self._date(core_enums.EventCategory.PORTER_A_CONNAISSANCE)
 
     @property
     def date_porter_a_connaissance_complementaire(self) -> datetime | None:
-        return self._date(EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE)
+        return self._date(core_enums.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE)
 
     @property
     def date_caractere_executoire(self) -> datetime | None:
-        return self._date(EventCategory.CARACTERE_EXECUTOIRE)
+        return self._date(core_enums.EventCategory.CARACTERE_EXECUTOIRE)
 
     @property
     def is_schema(self) -> bool:
