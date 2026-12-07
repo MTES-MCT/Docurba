@@ -102,7 +102,6 @@ class CommuneFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = core_models.Commune
 
-    id = factory.LazyAttribute(lambda o: f"{o.code_insee_unique}_{o.type}")
     code_insee = factory.fuzzy.FuzzyChoice(COMMUNES.keys())
     code_insee_unique = factory.SelfAttribute("code_insee")
     type = core_enums.CommuneType.COM  # Don't mess with COMD and COMA
@@ -132,7 +131,6 @@ class CollectiviteFactory(factory.django.DjangoModelFactory):
             departement__for_snapshot=True,
         )
 
-    id = factory.LazyAttribute(lambda o: f"{o.code_insee_unique}_{o.type}")
     code_insee_unique = factory.LazyAttribute(lambda o: f"{o.siren}")
     # NOTE(cms): don't add a code_insee attribute because we don't have
     # communes as collectivite for the moment.

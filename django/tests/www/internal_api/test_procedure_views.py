@@ -1314,7 +1314,7 @@ class TestProcedureCreation:
         assert procedure.vaut_SCoT is False
 
         assert procedure.departements == ["30"]
-        assert procedure.collectivite_porteuse_id == collectivite.siren
+        assert procedure.collectivite_porteuse_id == collectivite.pk
         assert sorted(
             procedure.perimetre.values_list("code_insee", flat=True)
         ) == sorted(perimetre_insee_codes)
@@ -1334,8 +1334,8 @@ class TestProcedureCreation:
         # Only for principal procedures.
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == collectivite.siren
-        assert project.collectivite_porteuse_id == collectivite.siren
+        assert project.collectivite_id == collectivite.pk
+        assert project.collectivite_porteuse_id == collectivite.pk
 
     def test_collectivite_is_municipality__nominal(
         self,
@@ -1367,7 +1367,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == collectivite.code_insee
+        assert procedure.collectivite_porteuse_id == collectivite.pk
         assert sorted(
             procedure.perimetre.values_list("code_insee", flat=True)
         ) == sorted(perimetre_codes_insee)
@@ -1387,8 +1387,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == collectivite.code_insee
-        assert project.collectivite_porteuse_id == collectivite.code_insee
+        assert project.collectivite_id == collectivite.pk
+        assert project.collectivite_porteuse_id == collectivite.pk
 
     #############################################################
     ################ Test collectivite porteuse #################
@@ -1440,7 +1440,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == commune.code_insee
+        assert procedure.collectivite_porteuse_id == commune.pk
 
         self._assert_default_commune_procedure_creation(procedure=procedure)
         self._assert_default_topics_creation(procedure=procedure, post_data=post_data)
@@ -1448,8 +1448,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == intercommunalite.siren
-        assert project.collectivite_porteuse_id == commune.code_insee
+        assert project.collectivite_id == intercommunalite.pk
+        assert project.collectivite_porteuse_id == commune.pk
 
     def test_collectivite_porteuse__is_municipality_with_intermunicipality_and_jurisdiction_for_both(
         self,
@@ -1499,7 +1499,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == commune.code_insee
+        assert procedure.collectivite_porteuse_id == commune.pk
 
         self._assert_default_commune_procedure_creation(procedure=procedure)
         self._assert_default_topics_creation(procedure=procedure, post_data=post_data)
@@ -1507,8 +1507,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == intercommunalite.siren
-        assert project.collectivite_porteuse_id == commune.code_insee
+        assert project.collectivite_id == intercommunalite.pk
+        assert project.collectivite_porteuse_id == commune.pk
 
     def test_collectivite_porteuse__is_municipality_with_intermunicipality_and_no_jurisdiction(
         self,
@@ -1559,7 +1559,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == intercommunalite.siren
+        assert procedure.collectivite_porteuse_id == intercommunalite.pk
 
         self._assert_default_commune_procedure_creation(procedure=procedure)
         self._assert_default_topics_creation(procedure=procedure, post_data=post_data)
@@ -1567,8 +1567,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == intercommunalite.siren
-        assert project.collectivite_porteuse_id == intercommunalite.siren
+        assert project.collectivite_id == intercommunalite.pk
+        assert project.collectivite_porteuse_id == intercommunalite.pk
 
     def test_collectivite_porteuse__is_intermunicipality_without_jurisdiction(
         self,
@@ -1630,7 +1630,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == intercommunalite.siren
+        assert procedure.collectivite_porteuse_id == intercommunalite.pk
 
         self._assert_default_commune_procedure_creation(procedure=procedure)
         self._assert_default_topics_creation(procedure=procedure, post_data=post_data)
@@ -1638,8 +1638,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == intercommunalite.siren
-        assert project.collectivite_porteuse_id == intercommunalite.siren
+        assert project.collectivite_id == intercommunalite.pk
+        assert project.collectivite_porteuse_id == intercommunalite.pk
 
     def test_collectivite_porteuse__is_intermunicipality_with_jurisdiction(
         self,
@@ -1700,7 +1700,7 @@ class TestProcedureCreation:
             post_data=post_data,
         )
         assert procedure.vaut_SCoT is False
-        assert procedure.collectivite_porteuse_id == intercommunalite.siren
+        assert procedure.collectivite_porteuse_id == intercommunalite.pk
 
         self._assert_default_commune_procedure_creation(procedure=procedure)
         self._assert_default_topics_creation(procedure=procedure, post_data=post_data)
@@ -1708,8 +1708,8 @@ class TestProcedureCreation:
         ## PROJECT
         project = procedure.project
         self._assert_default_project_creation(procedure=procedure, project=project)
-        assert project.collectivite_id == intercommunalite.siren
-        assert project.collectivite_porteuse_id == intercommunalite.siren
+        assert project.collectivite_id == intercommunalite.pk
+        assert project.collectivite_porteuse_id == intercommunalite.pk
 
     def test_no_other_topic_but_topic_comment(
         self,

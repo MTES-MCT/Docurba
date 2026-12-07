@@ -1871,13 +1871,19 @@ class Commune(Collectivite):
         # procedures from dead to alive organizations.
         if self.collectivite_porteuse:
             return self.collectivite_porteuse.code_insee
-        collectivite_porteuse_id = None
+        collectivite_porteuse_code = None
         if self.plan_opposable:
-            collectivite_porteuse_id = self.plan_opposable.collectivite_porteuse_id
+            collectivite_porteuse_code = (
+                self.plan_opposable.old_collectivite_porteuse_code
+            )
         if self.plan_en_cours:
-            collectivite_porteuse_id = self.plan_en_cours.collectivite_porteuse_id
+            collectivite_porteuse_code = (
+                self.plan_en_cours.old_collectivite_porteuse_code
+            )
 
-        return collectivite_porteuse_id if len(collectivite_porteuse_id) == 5 else ""  # noqa: PLR2004
+        return (
+            collectivite_porteuse_code if len(collectivite_porteuse_code) == 5 else ""  # noqa: PLR2004
+        )
 
     @property
     def collectivite_porteuse_siren(self) -> str:
@@ -1887,13 +1893,19 @@ class Commune(Collectivite):
         # procedures from dead to alive organizations.
         if self.collectivite_porteuse:
             return self.collectivite_porteuse.siren
-        collectivite_porteuse_id = None
+        collectivite_porteuse_code = None
         if self.plan_opposable:
-            collectivite_porteuse_id = self.plan_opposable.collectivite_porteuse_id
+            collectivite_porteuse_code = (
+                self.plan_opposable.old_collectivite_porteuse_code
+            )
         if self.plan_en_cours:
-            collectivite_porteuse_id = self.plan_en_cours.collectivite_porteuse_id
+            collectivite_porteuse_code = (
+                self.plan_en_cours.old_collectivite_porteuse_code
+            )
 
-        return collectivite_porteuse_id if len(collectivite_porteuse_id) == 9 else ""  # noqa: PLR2004
+        return (
+            collectivite_porteuse_code if len(collectivite_porteuse_code) == 9 else ""  # noqa: PLR2004
+        )
 
     def is_opposable(self, procedure: Procedure) -> bool:
         return procedure in (self.plan_opposable, self.schema_opposable)

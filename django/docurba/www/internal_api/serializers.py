@@ -685,10 +685,8 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 name=f"{validated_data['type']} {doc_type}",
                 doc_type=doc_type,
                 region=collectivite.departement.region.code_insee,
-                collectivite_id=project_collectivite.siren
-                or project_collectivite.code_insee,
-                collectivite_porteuse_id=collectivite_porteuse.siren
-                or collectivite_porteuse.code_insee,
+                collectivite=project_collectivite,
+                collectivite_porteuse=collectivite_porteuse,
                 test=True,  # will be deleted during the big refactoring.
                 owner_id=owner_id,
                 current_perimetre=instance.dynamic_current_perimetre,
