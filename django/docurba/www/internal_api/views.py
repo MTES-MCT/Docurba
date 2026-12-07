@@ -286,7 +286,6 @@ class ProcedureViewSet(viewsets.ModelViewSet):
             )
         return (
             procedures_qs.defer(None)
-            .with_events()  # TODO: select_related("event_type") when refactoring django statut  # noqa: FIX002
             .with_collectivite_porteuse_communes_adherentes_count()
             .with_perimetre_without_deleguees_count()
             .select_related(
@@ -308,9 +307,20 @@ class ProcedureViewSet(viewsets.ModelViewSet):
                     .with_opposable()
                     .order_by("code_insee"),
                 ),
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.exclude_archived()
+                    .exclude(date_evenement=None)
+                    .select_related("event_type"),
+                ),
             )
             .order_by("pk")
         )
+
+    def get_serializer_context(self) -> dict:
+        context = super().get_serializer_context()
+        context["date_pivot"] = end_of_day(timezone.localdate())
+        return context
 
     def update(self) -> Response:
         return NotImplementedError
