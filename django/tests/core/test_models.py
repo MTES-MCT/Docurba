@@ -894,7 +894,9 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure = core_models.Procedure.objects.first()
+            procedure = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).first()
 
             assert procedure.date_approbation is None
             assert procedure.date_prescription is None
@@ -905,18 +907,21 @@ class TestProcedureDates:
     @pytest.mark.django_db
     @freeze_time("2024-12-01")
     @pytest.mark.parametrize(
-        ("event_type", "date_attribute"),
+        ("category", "date_attribute"),
         [
-            ("Délibération d'approbation", "date_approbation"),
-            ("Prescription", "date_prescription"),
-            ("Publication périmètre", "date_publication_perimetre"),
-            ("Arrêt de projet", "date_arret_projet"),
-            ("Fin d'échéance", "date_fin_echeance"),
+            (core_enums.EventCategory.APPROBATION, "date_approbation"),
+            (core_enums.EventCategory.PRESCRIPTION, "date_prescription"),
+            (
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
+                "date_publication_perimetre",
+            ),
+            (core_enums.EventCategory.ARRET_DE_PROJET, "date_arret_projet"),
+            (core_enums.EventCategory.FIN_ECHEANCE, "date_fin_echeance"),
         ],
     )
     def test_retourne_plus_recent(
         self,
-        event_type: str,
+        category: core_enums.EventCategory,
         date_attribute: str,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
@@ -931,11 +936,18 @@ class TestProcedureDates:
             now,
             now - timedelta(days=365),
         ):
-            procedure.event_set.create(type=event_type, date_evenement=dates)
+            EventFactory(
+                procedure=procedure, event_type__category=category, date_evenement=dates
+            )
+
+        event_prefetch = models.Prefetch(
+            "event_set",
+            core_models.Event.objects.select_related("event_type"),
+        )
 
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                event_prefetch
             ).first()
 
             assert getattr(procedure_with_events, date_attribute) == now
@@ -943,18 +955,21 @@ class TestProcedureDates:
     @pytest.mark.django_db
     @freeze_time("2024-12-01")
     @pytest.mark.parametrize(
-        ("event_type", "date_attribute"),
+        ("category", "date_attribute"),
         [
-            ("Délibération d'approbation", "date_approbation"),
-            ("Prescription", "date_prescription"),
-            ("Publication périmètre", "date_publication_perimetre"),
-            ("Arrêt de projet", "date_arret_projet"),
-            ("Fin d'échéance", "date_fin_echeance"),
+            (core_enums.EventCategory.APPROBATION, "date_approbation"),
+            (core_enums.EventCategory.PRESCRIPTION, "date_prescription"),
+            (
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
+                "date_publication_perimetre",
+            ),
+            (core_enums.EventCategory.ARRET_DE_PROJET, "date_arret_projet"),
+            (core_enums.EventCategory.FIN_ECHEANCE, "date_fin_echeance"),
         ],
     )
     def test_ignore_event_pas_valid(
         self,
-        event_type: str,
+        category: core_enums.EventCategory,
         date_attribute: str,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
@@ -963,8 +978,11 @@ class TestProcedureDates:
             base_doc_type=core_enums.BaseDocumentType.SCOT,
             collectivite_porteuse=commune,
         )
-        procedure.event_set.create(
-            type=event_type, date_evenement=timezone.now(), is_valid=False
+        EventFactory(
+            procedure=procedure,
+            event_type__category=category,
+            date_evenement=timezone.now(),
+            is_valid=False,
         )
 
         with django_assert_num_queries(2):
@@ -975,19 +993,21 @@ class TestProcedureDates:
             assert getattr(procedure_with_events, date_attribute) is None
 
     @pytest.mark.django_db
-    @freeze_time("2024-12-01")
     @pytest.mark.parametrize(
-        ("event_type", "date_attribute"),
+        ("category", "date_attribute"),
         [
-            ("Délibération d'approbation", "date_approbation"),
-            ("Prescription", "date_prescription"),
-            ("Publication périmètre", "date_publication_perimetre"),
-            ("Arrêt de projet", "date_arret_projet"),
+            (core_enums.EventCategory.APPROBATION, "date_approbation"),
+            (core_enums.EventCategory.PRESCRIPTION, "date_prescription"),
+            (
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
+                "date_publication_perimetre",
+            ),
+            (core_enums.EventCategory.ARRET_DE_PROJET, "date_arret_projet"),
         ],
     )
     def test_ignore_event_apres(
         self,
-        event_type: str,
+        category: core_enums.EventCategory,
         date_attribute: str,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
@@ -999,9 +1019,20 @@ class TestProcedureDates:
         )
         now = timezone.now()
         date_fin_echeance = now - timedelta(days=2 * 365)  # 2022-12-01
-        procedure.event_set.create(type=event_type, date_evenement=date_fin_echeance)
-        procedure.event_set.create(
-            type="Fin d'échéance", date_evenement=date_fin_echeance
+        EventFactory(
+            procedure=procedure,
+            event_type__category=category,
+            date_evenement=date_fin_echeance,
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.FIN_ECHEANCE,
+            date_evenement=date_fin_echeance,
+        )
+
+        event_prefetch = models.Prefetch(
+            "event_set",
+            core_models.Event.objects.select_related("event_type"),
         )
 
         with django_assert_num_queries(2):
@@ -1009,7 +1040,7 @@ class TestProcedureDates:
                 core_models.Procedure.objects.with_date_pivot(
                     date_fin_echeance - timedelta(days=2)
                 )
-                .prefetch_related("event_set")
+                .prefetch_related(event_prefetch)
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) is None
@@ -1020,7 +1051,7 @@ class TestProcedureDates:
                 core_models.Procedure.objects.with_date_pivot(
                     date_fin_echeance - timedelta(days=1)
                 )
-                .prefetch_related("event_set")
+                .prefetch_related(event_prefetch)
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) is None
@@ -1029,7 +1060,7 @@ class TestProcedureDates:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot(date_fin_echeance)
-                .prefetch_related("event_set")
+                .prefetch_related(event_prefetch)
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) == date_fin_echeance
@@ -1330,13 +1361,16 @@ class TestProcedureDelaiApprobation:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
         if date_approbation:
-            procedure.event_set.create(
-                type="Délibération d'approbation",
+            EventFactory(
+                procedure=procedure,
+                event_type__category=core_enums.EventCategory.APPROBATION,
                 date_evenement=date_approbation,
             )
         if date_prescription:
-            procedure.event_set.create(
-                type="Prescription", date_evenement=date_prescription
+            EventFactory(
+                procedure=procedure,
+                event_type__category=core_enums.EventCategory.PRESCRIPTION,
+                date_evenement=date_prescription,
             )
 
         procedure_with_events = core_models.Procedure.objects.get(id=procedure.id)
@@ -1350,11 +1384,15 @@ class TestProcedureDelaiApprobation:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
         now = timezone.now()
-        procedure.event_set.create(
-            type="Prescription", date_evenement=now - timedelta(days=31)
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            date_evenement=now - timedelta(days=31),
         )
-        procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=now,
         )
 
         procedure_with_events = core_models.Procedure.objects.get(id=procedure.id)
@@ -1369,15 +1407,18 @@ class TestProcedureSort:
         procedure_recente = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        procedure_recente.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_recente,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=timezone.now(),
         )
 
         procedure_vieille = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        procedure_vieille.event_set.create(
-            type="Délibération d'approbation",
+        EventFactory(
+            procedure=procedure_vieille,
+            event_type__category=core_enums.EventCategory.APPROBATION,
             date_evenement=timezone.now() - timedelta(days=365),
         )
 
@@ -1396,15 +1437,19 @@ class TestProcedureSort:
         procedure_recente = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        procedure_recente.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_recente,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            date_evenement=timezone.now(),
         )
 
         procedure_vieille = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        procedure_vieille.event_set.create(
-            type="Prescription", date_evenement=timezone.now() - timedelta(days=365)
+        EventFactory(
+            procedure=procedure_vieille,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            date_evenement=timezone.now() - timedelta(days=365),
         )
 
         procedure_recent_with_events = core_models.Procedure.objects.get(
@@ -1423,21 +1468,29 @@ class TestProcedureSort:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
         now = timezone.now()
-        procedure_recente.event_set.create(
-            type="Prescription", date_evenement=now - timedelta(days=25 * 365)
+        EventFactory(
+            procedure=procedure_recente,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            date_evenement=now - timedelta(days=25 * 365),
         )
-        procedure_recente.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure_recente,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=now,
         )
 
         procedure_vieille = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        procedure_vieille.event_set.create(
-            type="Prescription", date_evenement=now - timedelta(days=365)
+        EventFactory(
+            procedure=procedure_vieille,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            date_evenement=now - timedelta(days=365),
         )
-        procedure_vieille.event_set.create(
-            type="Délibération d'approbation", date_evenement=now - timedelta(days=364)
+        EventFactory(
+            procedure=procedure_vieille,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=now - timedelta(days=364),
         )
 
         procedure_recent_with_events = core_models.Procedure.objects.get(
@@ -1482,14 +1535,20 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__name="Délibération d'approbation",
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=timezone.now(),
         )
 
         assert event.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -1507,8 +1566,11 @@ class TestProcedureStatut:
             base_doc_type=core_enums.BaseDocumentType.SD, collectivite_porteuse=commune
         )
         if is_approuve:
-            event = procedure.event_set.create(
-                type="Délibération d'approbation", date_evenement=timezone.now()
+            event = EventFactory(
+                procedure=procedure,
+                event_type__category=core_enums.EventCategory.APPROBATION,
+                event_type__name="Délibération d'approbation",
+                date_evenement=timezone.now(),
             )
             assert event.category == core_models.EventCategory.APPROUVE
 
@@ -1544,11 +1606,17 @@ class TestProcedureStatut:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
         now = timezone.now()
-        procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure,
+            event_type__name="Délibération d'approbation",
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            date_evenement=now,
         )
-        procedure.event_set.create(
-            type="Fin d'échéance", date_evenement=now + timedelta(days=6 * 365)
+        EventFactory(
+            procedure=procedure,
+            event_type__name="Fin d'échéance",
+            event_type__category=core_enums.EventCategory.FIN_ECHEANCE,
+            date_evenement=now + timedelta(days=6 * 365),
         )
         procedure_with_events = core_models.Procedure.objects.with_date_pivot(
             now + annee_limite
@@ -1578,12 +1646,17 @@ class TestProcedureStatut:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
         now = timezone.now()
-        event_prescription = procedure.event_set.create(
-            type="Délibération de prescription du conseil municipal ou communautaire",
+        event_prescription = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Délibération de prescription du conseil municipal ou communautaire",
             date_evenement=now - timedelta(days=2),
         )
-        event_approbation = procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        event_approbation = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=now,
         )
 
         assert event_prescription.category == core_models.EventCategory.PRESCRIPTION
@@ -1591,7 +1664,12 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot(now - jour_limite)
-                .prefetch_related("event_set")
+                .prefetch_related(
+                    models.Prefetch(
+                        "event_set",
+                        core_models.Event.objects.select_related("event_type"),
+                    )
+                )
                 .get(id=procedure.id)
             )
 
@@ -1618,15 +1696,20 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event_approbation = procedure.event_set.create(
-            type="Délibération d'approbation",
+        event_approbation = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
             date_evenement=today + timedelta(days=delta_jour),
         )
 
         assert event_approbation.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.statut == statut
@@ -1657,14 +1740,19 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type="Abrogation", date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__name="Abrogation",
+            date_evenement=timezone.now(),
         )
 
         assert event.category == core_models.EventCategory.ANNULE
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -1679,8 +1767,10 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type="Délibération d'approbation",
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
             date_evenement=timezone.now(),
             is_valid=False,
         )
@@ -1703,8 +1793,11 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.CC, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
 
         assert event.category is None
@@ -1727,8 +1820,11 @@ class TestProcedureStatut:
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse=commune,
         )
-        procedure_secondaire.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_secondaire,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(2):
@@ -1748,15 +1844,25 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
+        event_type = EventTypeFactory(
+            category=core_enums.EventCategory.PRESCRIPTION, name="Prescription"
+        )
         now = timezone.now()
-        prescription_inseree_avant = procedure.event_set.create(
-            type="Prescription", date_evenement=now
+        prescription_inseree_avant = EventFactory(
+            procedure=procedure,
+            event_type=event_type,
+            date_evenement=now,
         )
-        approbation = procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        approbation = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=now,
         )
-        prescription_inseree_apres = procedure.event_set.create(
-            type="Prescription", date_evenement=now
+        prescription_inseree_apres = EventFactory(
+            procedure=procedure,
+            event_type=event_type,
+            date_evenement=now,
         )
 
         assert approbation.category == core_models.EventCategory.APPROUVE
@@ -1771,7 +1877,10 @@ class TestProcedureStatut:
 
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).first()
 
             assert procedure_with_events.dernier_event_impactant == approbation
@@ -1786,13 +1895,18 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        now = timezone.now()
-        prescription_insere_avant = procedure.event_set.create(
-            type="Prescription", date_evenement=now
+        event_type = EventTypeFactory(
+            category=core_enums.EventCategory.PRESCRIPTION, name="Prescription"
         )
-        abandon = procedure.event_set.create(type="Abandon", date_evenement=now)
-        prescription_insere_apres = procedure.event_set.create(
-            type="Prescription", date_evenement=now
+        now = timezone.now()
+        prescription_insere_avant = EventFactory(
+            procedure=procedure, event_type=event_type, date_evenement=now
+        )
+        abandon = EventFactory(
+            procedure=procedure, event_type__name="Abandon", date_evenement=now
+        )
+        prescription_insere_apres = EventFactory(
+            procedure=procedure, event_type=event_type, date_evenement=now
         )
 
         assert abandon.category == core_models.EventCategory.ABANDON
@@ -1805,7 +1919,10 @@ class TestProcedureStatut:
 
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).first()
 
             assert procedure_with_events.dernier_event_impactant == abandon
@@ -1819,7 +1936,12 @@ class TestProcedureStatut:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(type="Délibération d'approbation")
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=None,
+        )
 
         assert event.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
@@ -2083,6 +2205,112 @@ class TestProcedureTemporalInfos:
         p.date_pivot = now - timedelta(days=6)
         assert p.last_impactful_event() is None
 
+    def test_last_event_from_category(self) -> None:
+        now = timezone.now()
+        p = ProcedureFactory()
+
+        middle_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=2),
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+        )
+
+        # Other event ignored
+        EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=1),
+        )
+
+        last_event = EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2),
+            event_type__category=core_enums.EventCategory.APPROBATION,
+        )
+
+        # Impact ignored
+        EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2, hours=1),
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+        )
+
+        first_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=5),
+            event_type__category=core_enums.EventCategory.APPROBATION,
+        )
+
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.PRESCRIPTION)
+            == middle_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.APPROBATION)
+            == first_event
+        )
+        assert (
+            p.last_event_from_category(
+                core_enums.EventCategory.APPROBATION, include_after_date_pivot=True
+            )
+            == last_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.ARRET_DE_PROJET) is None
+        )
+
+        p.date_pivot = now + timedelta(days=2)
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.PRESCRIPTION)
+            == middle_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.APPROBATION)
+            == last_event
+        )
+        assert (
+            p.last_event_from_category(
+                core_enums.EventCategory.APPROBATION, include_after_date_pivot=True
+            )
+            == last_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.ARRET_DE_PROJET) is None
+        )
+
+        p.date_pivot = now - timedelta(days=5)
+        assert p.last_event_from_category(core_enums.EventCategory.PRESCRIPTION) is None
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.APPROBATION)
+            == first_event
+        )
+        assert (
+            p.last_event_from_category(
+                core_enums.EventCategory.APPROBATION, include_after_date_pivot=True
+            )
+            == last_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.ARRET_DE_PROJET) is None
+        )
+
+        p.date_pivot = now - timedelta(days=6)
+        assert (
+            p.last_event_from_category(
+                core_enums.EventCategory.PRESCRIPTION, include_after_date_pivot=True
+            )
+            == middle_event
+        )
+        assert p.last_event_from_category(core_enums.EventCategory.APPROBATION) is None
+        assert (
+            p.last_event_from_category(
+                core_enums.EventCategory.APPROBATION, include_after_date_pivot=True
+            )
+            == last_event
+        )
+        assert (
+            p.last_event_from_category(core_enums.EventCategory.ARRET_DE_PROJET) is None
+        )
+
     def test_compute_status(self) -> None:
         now = timezone.now()
         p = ProcedureFactory()
@@ -2124,19 +2352,31 @@ class TestProcedureEnCours:
     @pytest.mark.django_db
     @freeze_time("2024-12-01")
     @pytest.mark.parametrize(
-        ("event_type", "event_category", "expected_en_cours"),
+        ("category", "event_type", "event_category", "expected_en_cours"),
         [
-            ("Prescription", core_models.EventCategory.PRESCRIPTION, True),
             (
+                core_enums.EventCategory.PRESCRIPTION,
+                "Prescription",
+                core_models.EventCategory.PRESCRIPTION,
+                True,
+            ),
+            (
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 "Publication périmètre",
                 core_models.EventCategory.PUBLICATION_PERIMETRE,
                 True,
             ),
-            ("Délibération d'approbation", core_models.EventCategory.APPROUVE, False),
+            (
+                core_enums.EventCategory.APPROBATION,
+                "Délibération d'approbation",
+                core_models.EventCategory.APPROUVE,
+                False,
+            ),
         ],
     )
     def test_categories_considerees_en_cours(
         self,
+        category: core_enums.EventCategory,
         event_type: str,
         event_category: core_models.EventCategory,
         expected_en_cours: bool,
@@ -2146,14 +2386,20 @@ class TestProcedureEnCours:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type=event_type, date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=category,
+            event_type__name=event_type,
+            date_evenement=timezone.now(),
         )
 
         assert event.category == event_category
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -2172,13 +2418,19 @@ class TestProcedureEnCours:
             type="Abrogation",
             collectivite_porteuse=commune,
         )
-        event = procedure.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Prescription",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -2197,13 +2449,19 @@ class TestProcedureEnCours:
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.POS, collectivite_porteuse=commune
         )
-        event = procedure.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
+        event = EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Prescription",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(2):
             procedure_with_events = core_models.Procedure.objects.prefetch_related(
-                "event_set"
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                )
             ).get(id=procedure.id)
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -3082,6 +3340,9 @@ class TestCommunePlanEnCours:
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
         commune = CommuneFactory()
+        event_type = EventTypeFactory(
+            name="Prescription", category=core_enums.EventCategory.PRESCRIPTION
+        )
 
         now = timezone.now()
         procedure_saisie_avant = ProcedureFactory(
@@ -3090,8 +3351,10 @@ class TestCommunePlanEnCours:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_saisie_avant.event_set.create(
-            type="Prescription", date_evenement=now - timedelta(days=2 * 365)
+        EventFactory(
+            procedure=procedure_saisie_avant,
+            event_type=event_type,
+            date_evenement=now - timedelta(days=2 * 365),
         )
 
         procedure_en_cours = ProcedureFactory(
@@ -3100,7 +3363,9 @@ class TestCommunePlanEnCours:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_en_cours.event_set.create(type="Prescription", date_evenement=now)
+        EventFactory(
+            procedure=procedure_en_cours, event_type=event_type, date_evenement=now
+        )
 
         procedure_saisie_apres = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
@@ -3108,14 +3373,19 @@ class TestCommunePlanEnCours:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_saisie_apres.event_set.create(
-            type="Prescription", date_evenement=now - timedelta(days=365)
+        EventFactory(
+            procedure=procedure_saisie_apres,
+            event_type=event_type,
+            date_evenement=now - timedelta(days=365),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_en_cours == [
                 procedure_en_cours,
@@ -3137,8 +3407,11 @@ class TestCommunePlanEnCours:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_en_cours.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_en_cours,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Prescription",
+            date_evenement=timezone.now(),
         )
 
         _procedure_pas_commencee = ProcedureFactory(
@@ -3151,7 +3424,10 @@ class TestCommunePlanEnCours:
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_en_cours == [procedure_en_cours]
             assert commune.plan_en_cours == procedure_en_cours
@@ -3195,8 +3471,11 @@ class TestCommune:
                 with_perimetre=True,
                 with_perimetre__list=[commune],
             )
-            procedure.event_set.create(
-                type="Prescription", date_evenement=timezone.now()
+            EventFactory(
+                procedure=procedure,
+                event_type__category=core_enums.EventCategory.PRESCRIPTION,
+                event_type__name="Prescription",
+                date_evenement=timezone.now(),
             )
 
         if plan_opposable:
@@ -3207,8 +3486,11 @@ class TestCommune:
                 with_perimetre=True,
                 with_perimetre__list=[commune],
             )
-            procedure.event_set.create(
-                type="Délibération d'approbation", date_evenement=timezone.now()
+            EventFactory(
+                procedure=procedure,
+                event_type__category=core_enums.EventCategory.APPROBATION,
+                event_type__name="Délibération d'approbation",
+                date_evenement=timezone.now(),
             )
 
         commune = core_models.Commune.objects.first()
@@ -3227,8 +3509,11 @@ class TestCommune:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
         commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "12345"
@@ -3247,7 +3532,12 @@ class TestCommune:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Prescription",
+            date_evenement=timezone.now(),
+        )
         commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "54321"
         assert commune.collectivite_porteuse_siren == ""
@@ -3261,8 +3551,11 @@ class TestCommune:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
         commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == ""
@@ -3281,7 +3574,12 @@ class TestCommune:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
+        EventFactory(
+            procedure=procedure,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Prescription",
+            date_evenement=timezone.now(),
+        )
         commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == ""
         assert commune.collectivite_porteuse_siren == "987654321"
@@ -3294,6 +3592,10 @@ class TestCommuneOpposabilite:
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
         commune = CommuneFactory()
+        event_type = EventTypeFactory(
+            name="Délibération d'approbation",
+            category=core_enums.EventCategory.APPROBATION,
+        )
         procedure_precedente_saisie_avant = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
             collectivite_porteuse=commune,
@@ -3301,8 +3603,9 @@ class TestCommuneOpposabilite:
             with_perimetre__list=[commune],
         )
         now = timezone.now()
-        procedure_precedente_saisie_avant.event_set.create(
-            type="Délibération d'approbation",
+        EventFactory(
+            procedure=procedure_precedente_saisie_avant,
+            event_type=event_type,
             date_evenement=now - timedelta(days=2 * 365),
         )
 
@@ -3312,8 +3615,8 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_opposable.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure_opposable, event_type=event_type, date_evenement=now
         )
 
         procedure_precedente_saisie_apres = ProcedureFactory(
@@ -3322,14 +3625,19 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_precedente_saisie_apres.event_set.create(
-            type="Délibération d'approbation", date_evenement=now - timedelta(days=365)
+        EventFactory(
+            procedure=procedure_precedente_saisie_apres,
+            event_type=event_type,
+            date_evenement=now - timedelta(days=365),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_approuvees == [
                 procedure_opposable,
@@ -3349,6 +3657,10 @@ class TestCommuneOpposabilite:
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
         commune = CommuneFactory()
+        event_type = EventTypeFactory(
+            name="Délibération d'approbation",
+            category=core_enums.EventCategory.APPROBATION,
+        )
 
         plan_opposable = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
@@ -3357,8 +3669,8 @@ class TestCommuneOpposabilite:
             with_perimetre__list=[commune],
         )
         now = timezone.now()
-        plan_opposable.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=plan_opposable, event_type=event_type, date_evenement=now
         )
 
         schema_opposable = ProcedureFactory(
@@ -3367,14 +3679,19 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        schema_opposable.event_set.create(
-            type="Délibération d'approbation", date_evenement=now - timedelta(days=1)
+        EventFactory(
+            procedure=schema_opposable,
+            event_type=event_type,
+            date_evenement=now - timedelta(days=1),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_approuvees == [
                 plan_opposable,
@@ -3400,14 +3717,20 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_opposable.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_opposable,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_approuvees == [procedure_opposable]
 
@@ -3429,15 +3752,20 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_en_cours.event_set.create(
-            type="Délibération de prescription du conseil municipal ou communautaire",
+        EventFactory(
+            procedure=procedure_en_cours,
+            event_type__category=core_enums.EventCategory.PRESCRIPTION,
+            event_type__name="Délibération de prescription du conseil municipal ou communautaire",
             date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
                 "procedures",
-                "procedures__event_set",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_approuvees == []
 
@@ -3460,13 +3788,20 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_approuvee.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_approuvee,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.prefetch_related(
-                "procedures", "procedures__event_set"
+                "procedures",
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
             assert commune.procedures_principales_approuvees == []
 
@@ -3492,8 +3827,11 @@ class TestCommuneOpposabilite:
             parente__with_perimetre__list=[commune],
         )
         procedure_principale = procedure_secondaire.parente
-        procedure_secondaire.event_set.create(
-            type="Délibération d'approbation", date_evenement=timezone.now()
+        EventFactory(
+            procedure=procedure_secondaire,
+            event_type__category=core_enums.EventCategory.APPROBATION,
+            event_type__name="Délibération d'approbation",
+            date_evenement=timezone.now(),
         )
 
         with django_assert_num_queries(3):
@@ -3514,6 +3852,10 @@ class TestCommuneOpposabilite:
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
         commune = CommuneFactory()
+        event_type = EventTypeFactory(
+            name="Délibération d'approbation",
+            category=core_enums.EventCategory.APPROBATION,
+        )
 
         procedure_supprimee = ProcedureFactory(
             collectivite_porteuse=commune,
@@ -3522,8 +3864,8 @@ class TestCommuneOpposabilite:
             with_perimetre__list=[commune],
         )
         now = timezone.now()
-        procedure_supprimee.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure_supprimee, event_type=event_type, date_evenement=now
         )
 
         procedure_doublon = ProcedureFactory(
@@ -3535,8 +3877,8 @@ class TestCommuneOpposabilite:
             doublon_cache_de__with_perimetre__list=[commune],
         )
         procedure_reelle = procedure_doublon.doublon_cache_de
-        procedure_doublon.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure_doublon, event_type=event_type, date_evenement=now
         )
 
         with django_assert_num_queries(3):
@@ -3558,6 +3900,10 @@ class TestCommuneOpposabilite:
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
         commune = CommuneFactory()
+        event_type = EventTypeFactory(
+            name="Délibération d'approbation",
+            category=core_enums.EventCategory.APPROBATION,
+        )
 
         procedure_opposable_fevrier = ProcedureFactory(
             collectivite_porteuse=commune,
@@ -3566,8 +3912,10 @@ class TestCommuneOpposabilite:
             with_perimetre__list=[commune],
         )
         now = timezone.now()
-        procedure_opposable_fevrier.event_set.create(
-            type="Délibération d'approbation", date_evenement=now
+        EventFactory(
+            procedure=procedure_opposable_fevrier,
+            event_type=event_type,
+            date_evenement=now,
         )
 
         procedure_opposable_janvier = ProcedureFactory(
@@ -3576,12 +3924,19 @@ class TestCommuneOpposabilite:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure_opposable_janvier.event_set.create(
-            type="Délibération d'approbation", date_evenement=now - timedelta(days=31)
+        EventFactory(
+            procedure=procedure_opposable_janvier,
+            event_type=event_type,
+            date_evenement=now - timedelta(days=31),
         )
 
         with django_assert_num_queries(2):
-            procedures = core_models.Procedure.objects.prefetch_related("event_set")
+            procedures = core_models.Procedure.objects.prefetch_related(
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
+            )
 
             assert all(
                 procedure.statut == core_models.EventCategory.APPROUVE
@@ -3594,8 +3949,12 @@ class TestCommuneOpposabilite:
                     "procedures",
                     core_models.Procedure.objects.with_date_pivot(
                         now - timedelta(days=31)
-                    ).prefetch_related("event_set"),
-                )
+                    ),
+                ),
+                models.Prefetch(
+                    "procedures__event_set",
+                    core_models.Event.objects.select_related("event_type"),
+                ),
             ).get()
 
         with django_assert_num_queries(0):
