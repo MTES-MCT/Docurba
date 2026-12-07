@@ -748,9 +748,19 @@ class Procedure(models.Model):
             return EventCategory.CADUC
         return self.dernier_event_impactant.category
 
-    def compute_status(
-        self, date_pivot: datetime
-    ) -> core_enums.ProcedureStatusChoices | None:
+    def last_event(self, date_pivot: datetime) -> "Event | None":
+        events = (
+            event
+            for event in self.event_set.all()
+            if event.date_evenement <= date_pivot
+        )
+        return max(
+            events,
+            key=attrgetter("date_evenement"),
+            default=None,
+        )
+
+    def last_impactful_event(self, date_pivot: datetime) -> "Event | None":
         # Prefetch events with filter_impactful to avoid N+1 queries
         # Example : models.Prefetch("event_set", queryset=Event.objects.filter_impactful()
 
@@ -762,11 +772,19 @@ class Procedure(models.Model):
             for event in self.event_set.all()
             if event.is_impactful and event.date_evenement <= date_pivot
         )
-        last_event = max(
+        return max(
             impactful_events,
             key=attrgetter("date_evenement"),
             default=None,
         )
+
+    def compute_status(
+        self, date_pivot: datetime
+    ) -> core_enums.ProcedureStatusChoices | None:
+        if self.parente_id:
+            return None
+
+        last_event = self.last_impactful_event(date_pivot)
         if last_event is None:
             return self.INITIAL_STATUS
         return core_enums.ProcedureStatusChoices(last_event.event_type.impact)

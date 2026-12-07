@@ -472,15 +472,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
     LastUpdatedAt = serializers.DateTimeField(
         read_only=True, required=False, allow_null=True, source="last_updated_at"
     )
-    lastEvent = serializers.SerializerMethodField(
-        read_only=True, required=False, allow_null=True
-    )
-    lastImpactfulEvent = ProcedureEventSerializer(
-        read_only=True,
-        required=False,
-        allow_null=True,
-        source="dernier_event_impactant",
-    )
     approvalDate = serializers.DateTimeField(
         read_only=True, source="date_approbation", allow_null=True
     )
@@ -542,9 +533,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "comment",
             "createdAt",
             "LastUpdatedAt",
-            # Events
-            "lastEvent",
-            "lastImpactfulEvent",
             # Dates
             "approvalDate",
             "prescriptionDate",
@@ -576,15 +564,25 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
         return other_comment
 
-    def get_lastEvent(self, obj) -> str | None:  # noqa: ANN001, N802
-        # events are ordered antechronologically.
-        instance = obj.event_set.first()
-        if instance:
-            serializer = ProcedureEventSerializer(
-                read_only=True, required=False, allow_null=True, instance=instance
-            )
-            return serializer.data
-        return None
+    def to_representation(self, value: str) -> dict:
+        result = super().to_representation(value)
+        last_event = None
+        last_impactful_event = None
+        if "date_pivot" in self.context:
+            date_pivot = self.context["date_pivot"]
+            last_event = value.last_event(date_pivot=date_pivot)
+            last_impactful_event = value.last_impactful_event(date_pivot=date_pivot)
+
+        result["lastEvent"] = (
+            ProcedureEventSerializer(instance=last_event).data if last_event else None
+        )
+        result["lastImpactfulEvent"] = (
+            ProcedureEventSerializer(instance=last_impactful_event).data
+            if last_impactful_event
+            else None
+        )
+
+        return result
 
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username
