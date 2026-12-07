@@ -315,8 +315,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         "type",
         "numero",
         "parente",
-        "nuxt_status",
-        "django_status",
+        "status",
         "commentaire",
         "current_perimetre",
         "is_principale",
@@ -337,6 +336,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         ("name", admin.EmptyFieldListFilter),
         "doc_type",
         "type",
+        "status",
         "vaut_PDM",
         "vaut_SCoT",
         "vaut_PLH",
@@ -350,7 +350,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         "__str__",
         "created_at",
         "last_updated_at",
-        "django_status",
+        "status",
         "events",
         "vaut_PDM",
         "vaut_SCoT",
@@ -375,19 +375,9 @@ class ProcedureAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request) -> models.QuerySet:
         queryset = super().get_queryset(request)
-        return (
-            queryset.with_events()  # mandatory to set the status.
-            .select_related("collectivite_porteuse")
-            .prefetch_related("perimetre")
+        return queryset.select_related("collectivite_porteuse").prefetch_related(
+            "perimetre"
         )
-
-    @admin.display(description="Statut selon Nuxt")
-    def nuxt_status(self, obj) -> str:
-        return obj.get_status_display() or "-"
-
-    @admin.display(description="Statut selon Django")
-    def django_status(self, obj) -> str:
-        return obj.statut or "-"
 
     @admin.display(description="Evènements")
     def events(self, obj) -> str:
