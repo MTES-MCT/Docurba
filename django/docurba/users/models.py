@@ -132,7 +132,8 @@ class Profile(models.Model):
         null=True,
     )
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
-    old_collectivite_code = models.CharField(blank=True)
+    # Keep it until every territorial authority is in the database.
+    old_collectivite_code = models.CharField(null=True, blank=True)  # noqa: DJ001
     collectivite = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,

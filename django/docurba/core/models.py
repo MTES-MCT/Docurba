@@ -413,7 +413,8 @@ class Procedure(models.Model):
     )  # TextField in DB.
     numero = models.CharField(blank=True, null=True)  # noqa: DJ001 # TextField in DB.
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
-    old_collectivite_porteuse_code = models.CharField(blank=True)
+    # Keep it until every territorial authorty is in the database.
+    old_collectivite_porteuse_code = models.CharField(null=True, blank=True)  # noqa: DJ001
     # To be renamed `territorial authority holder`
     collectivite_porteuse = models.ForeignKey(
         "core.Collectivite",
@@ -1009,7 +1010,8 @@ class Project(models.Model):
     test = models.BooleanField(blank=True, null=True)
 
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
-    old_collectivite_code = models.CharField(blank=True)
+    # Keep it until every territorial authority is in the database.
+    old_collectivite_code = models.CharField(blank=True, null=True)  # noqa: DJ001
     collectivite = models.ForeignKey(
         "core.Collectivite",
         null=True,
@@ -1017,7 +1019,8 @@ class Project(models.Model):
         related_name="projects",
     )
     # Collectivite.siren or collectivite.code_insee before Collectivite had an ID.
-    old_collectivite_porteuse_code = models.CharField(blank=True)
+    # Keep it until every territorial authority is in the database.
+    old_collectivite_porteuse_code = models.CharField(blank=True, null=True)  # noqa: DJ001
     collectivite_porteuse = models.ForeignKey(
         "core.Collectivite",
         null=True,
@@ -1515,14 +1518,12 @@ class Departement(models.Model):
 
 
 class Adhesion(models.Model):
-    old_from_collectivite_id = models.CharField(unique=True)
     from_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.CASCADE,
         related_name="to_collectivite_through",
         verbose_name="groupement",
     )
-    old_to_collectivite_id = models.CharField(unique=True)
     to_collectivite = models.ForeignKey(
         "core.Collectivite",
         on_delete=models.RESTRICT,
@@ -1621,7 +1622,6 @@ class CollectiviteQuerySet(models.QuerySet):
 
 
 class Collectivite(models.Model):
-    old_id = models.CharField(unique=True)  # Au format code_type
     id = models.UUIDField(
         max_length=36,
         unique=True,
@@ -1753,7 +1753,6 @@ class CommuneQuerySet(models.QuerySet):
 
 
 class Commune(Collectivite):
-    old_collectivite_ptr_id = models.CharField(unique=True)  # Au format code_type
     collectivite_ptr = models.OneToOneField(
         "core.Collectivite",
         on_delete=models.CASCADE,
