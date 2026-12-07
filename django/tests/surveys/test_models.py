@@ -17,7 +17,7 @@ class TestSurveys:
             survey=survey,
             procedure=procedure,
             respondant=profile,
-            collectivite_code=collectivite,
+            collectivite=collectivite,
         )
         assert procedure.surveys_answers.count() == 1
         assert profile.surveys_answers.count() == 1
