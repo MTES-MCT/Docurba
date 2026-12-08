@@ -6,7 +6,7 @@ from django.db import models
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from rest_framework import generics
 
-from docurba.core.enums import TypeCollectivite
+from docurba.core.enums import BaseDocumentType, TypeCollectivite
 from docurba.core.models import Collectivite, Commune, Procedure
 from docurba.utils.api.views import PublicAPIView
 from docurba.utils.date import end_of_day
@@ -334,6 +334,49 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
         return response
 
 
+def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
+    procedures_qs = (
+        Procedure.objects.with_events(avant=avant)
+        .with_concatenated_topics_as_string()
+        .order_by("created_at")
+        .filter(
+            doc_type="SCOT",
+            parente=None,
+            archived=False,
+        )
+    )
+    return (
+        Collectivite.objects.distinct()
+        .filter(
+            procedure__base_doc_type=BaseDocumentType.SCOT,
+            procedure__parente=None,
+            procedure__archived=False,
+        )
+        .select_related("departement__region")
+        .prefetch_related(
+            models.Prefetch(
+                "procedure_set",
+                procedures_qs,
+                to_attr="scots",
+            ),
+            models.Prefetch(
+                "scots__perimetre",
+                Commune.objects.select_related(
+                    "departement__region",
+                ).prefetch_related(
+                    models.Prefetch(
+                        "procedures",
+                        Procedure.objects.with_events(avant=avant).filter(
+                            doc_type="SCOT", parente=None, archived=False
+                        ),
+                        to_attr="procedures_principales",
+                    )
+                ),
+            ),
+        )
+    )
+
+
 class ScotsView(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
@@ -343,7 +386,7 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                 "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
             )
 
-        collectivites = Collectivite.objects.portant_scot(avant=avant).order_by(
+        collectivites = queryset_portant_scot(avant=avant).order_by(
             "code_insee", "siren"
         )
 
