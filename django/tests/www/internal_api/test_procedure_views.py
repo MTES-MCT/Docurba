@@ -356,6 +356,242 @@ class TestProcedureList:
         assert response.status_code == 200
         assert response.json()["results"] == snapshot()
 
+    def test_filter_collectivite_code(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        commune_in_collectivite_scope = communes[0]
+        # Collectivite is an EPCI
+        collectivite_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True, with_perimetre__list=[commune_in_collectivite_scope]
+        )
+        # Collectivite is a commune
+        commune_out_of_collectivite_scope = core_factories.CommuneFactory(
+            code_insee="30001",
+        )
+        commune_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune_out_of_collectivite_scope],
+        )
+        # Out of scope
+        core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[
+                core_factories.CommuneFactory(departement__code_insee="30")
+            ],
+        )
+        new_town = core_factories.CommuneFactory(
+            departement__code_insee="30", type=core_enums.TypeCollectivite.COM
+        )
+        delegated_town = core_factories.CommuneFactory(
+            departement__code_insee="30",
+            type=core_enums.TypeCollectivite.COMA,
+            nouvelle=new_town,
+        )
+        delegated_town_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[delegated_town],
+        )
+        # 1 commune
+        expected_queries = BASE_QUERIES + 1  # Commune filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_codes': [commune_out_of_collectivite_scope.code_insee]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(commune_procedure.pk)
+
+        # Several communes
+        expected_queries = BASE_QUERIES + 1  # Commune filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_codes': [commune_out_of_collectivite_scope.code_insee, commune_in_collectivite_scope.code_insee]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        # Only a collectivite
+        expected_queries = (
+            BASE_QUERIES + 2
+        )  # Commune filter and Materialized view filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_codes': [collectivite.siren]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(collectivite_procedure.pk)
+
+        # Collectivite and commune
+        expected_queries = (
+            BASE_QUERIES + 2
+        )  # Commune filter and Materialized view filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_codes': [collectivite.siren, commune_out_of_collectivite_scope.code_insee]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        # nouvelle and its deleguees
+        expected_queries = BASE_QUERIES + 1  # Commune filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_codes': [new_town.code_insee]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(delegated_town_procedure.pk)
+
+    def test_filter_collectivite_ids(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        commune_in_collectivite_scope = communes[0]
+        # Collectivite is an EPCI
+        collectivite_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True, with_perimetre__list=[commune_in_collectivite_scope]
+        )
+        # Collectivite is a commune
+        commune_out_of_collectivite_scope = core_factories.CommuneFactory(
+            code_insee="30001",
+        )
+        commune_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune_out_of_collectivite_scope],
+        )
+        # Out of scope
+        core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[
+                core_factories.CommuneFactory(departement__code_insee="30")
+            ],
+        )
+        new_town = core_factories.CommuneFactory(
+            departement__code_insee="30", type=core_enums.TypeCollectivite.COM
+        )
+        delegated_town = core_factories.CommuneFactory(
+            departement__code_insee="30",
+            type=core_enums.TypeCollectivite.COMA,
+            nouvelle=new_town,
+        )
+        delegated_town_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[delegated_town],
+        )
+        # 1 commune
+        expected_queries = BASE_QUERIES + 2  # Materialized view and Commune filter
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_ids': [commune_out_of_collectivite_scope.pk]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(commune_procedure.pk)
+
+        # Several communes
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_ids': [commune_out_of_collectivite_scope.pk, commune_in_collectivite_scope.pk]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        # Only a collectivite
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_ids': [collectivite.pk]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(collectivite_procedure.pk)
+
+        # Collectivite and commune
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_ids': [collectivite.pk, commune_out_of_collectivite_scope.pk]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        # nouvelle and its deleguees
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(expected_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'collectivites_ids': [new_town.pk]}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(delegated_town_procedure.pk)
+
+    def test_filter_archived(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        _, communes, logged_in_profile = self._create_collectivite_perimetre_profile()
+        core_factories.ProcedureFactory(
+            with_perimetre=True, with_perimetre__list=[communes[0]], soft_delete=True
+        )
+        not_archived = core_factories.ProcedureFactory(
+            with_perimetre=True, with_perimetre__list=[communes[0]]
+        )
+        with api_client_with_auth(logged_in_profile) as api_client:
+            response = api_client.get(
+                f"{self.url}?{urlencode({'exclude_archived': True})}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(not_archived.pk)
+        with api_client_with_auth(logged_in_profile) as api_client:
+            response = api_client.get(
+                f"{self.url}?{urlencode({'exclude_archived': False})}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        with api_client_with_auth(logged_in_profile) as api_client:
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
     def test_view_only_procedures_from_user_jurisdiction(
         self,
         api_client_with_auth: SupabaseApiTestClient,

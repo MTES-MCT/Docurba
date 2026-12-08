@@ -132,6 +132,14 @@ class ProcedureFilter(filters.FilterSet):
     communes_perimetre = NoValidationMultipleFilter(
         label="communes du périmètre", method="_communes_perimetre"
     )
+    collectivites_codes = NoValidationMultipleFilter(
+        label="procédures applicables sur ces collectivités (par code INSEE ou SIREN)",
+        method="_collectivites_codes",
+    )
+    collectivites_ids = NoValidationMultipleFilter(
+        label="procédures applicables sur ces collectivités (par ID de la collectivité)",
+        method="_collectivites_ids",
+    )
     collectivites_porteuses = NoValidationMultipleFilter(
         label="collectivités porteuses", method="_collectivites_porteuses"
     )
@@ -142,6 +150,10 @@ class ProcedureFilter(filters.FilterSet):
     )
     is_principale = filters.BooleanFilter(
         label="procédures principales", method="_is_parent"
+    )
+    exclude_archived = filters.BooleanFilter(
+        label="exclure les procédures archivées",
+        method="_exclude_archived",
     )
 
     class Meta:
@@ -176,7 +188,64 @@ class ProcedureFilter(filters.FilterSet):
             raise TypeError(msg, codes_insee)
         return queryset.filter(perimetre__code_insee__in=codes_insee)
 
+    def _collectivites_codes(
+        self, queryset: QuerySet, name: str, codes: list
+    ) -> QuerySet:
+        if not codes:
+            return queryset
+        if not isinstance(codes, list):
+            msg = "%s should be a list."
+            raise TypeError(msg, codes)
+        insee_codes = [code for code in codes if len(code) == 5]  # noqa: PLR2004
+        siren_codes = [code for code in codes if len(code) > 5]  # noqa: PLR2004
+        insee_codes.extend(
+            core_models.MaterializedViewFlatMembership.objects.filter(
+                group__siren__in=siren_codes,
+                member_type=core_enums.TypeCollectivite.COM,
+            ).values_list("member__code_insee", flat=True)
+        )
+        # Include delegated town's procedures
+        insee_codes.extend(
+            core_models.Commune.objects.filter(
+                nouvelle__code_insee__in=insee_codes,
+                type__in=[
+                    core_enums.TypeCollectivite.COMA,
+                    core_enums.TypeCollectivite.COMD,
+                ],
+            ).values_list("code_insee", flat=True)
+        )
+        return queryset.filter(Q(perimetre__code_insee__in=insee_codes))
+
+    def _collectivites_ids(self, queryset: QuerySet, name: str, ids: list) -> QuerySet:
+        if not ids:
+            return queryset
+        if not isinstance(ids, list):
+            msg = "%s should be a list."
+            raise TypeError(msg, ids)
+        ids.extend(
+            core_models.MaterializedViewFlatMembership.objects.filter(
+                group_id__in=ids,
+                member_type=core_enums.TypeCollectivite.COM,
+            ).values_list("member_id", flat=True)
+        )
+        # Include delegated town's procedures
+        ids.extend(
+            core_models.Commune.objects.filter(
+                nouvelle_id__in=ids,
+                type__in=[
+                    core_enums.TypeCollectivite.COMA,
+                    core_enums.TypeCollectivite.COMD,
+                ],
+            ).values_list("pk", flat=True)
+        )
+        return queryset.filter(Q(perimetre__id__in=ids))
+
     def _is_parent(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
         if value is None:
             return queryset
         return queryset.filter(parente__isnull=value)
+
+    def _exclude_archived(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
+        if value in [None, False]:
+            return queryset
+        return queryset.exclude(archived=True)
