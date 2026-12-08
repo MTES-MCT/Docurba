@@ -173,8 +173,9 @@ class TestProcedureQuerySet:
         with django_assert_num_queries(2):
             procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
 
-        assert len(procedure.events_prefetched) == 1
-        assert procedure.events_prefetched[0].id == event_not_archived.id
+        events = procedure.event_set.all()
+        assert len(events) == 1
+        assert events[0].id == event_not_archived.id
 
     def test_most_recently_shared_to_profile_email(self) -> None:
         guest = ProfileFactory()
