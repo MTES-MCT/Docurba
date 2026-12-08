@@ -357,10 +357,9 @@ def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
             models.Prefetch(
                 "procedure_set",
                 procedures_qs,
-                to_attr="scots",
             ),
             models.Prefetch(
-                "scots__perimetre",
+                "procedure_set__perimetre",
                 Commune.objects.select_related(
                     "departement__region",
                 ).prefetch_related(

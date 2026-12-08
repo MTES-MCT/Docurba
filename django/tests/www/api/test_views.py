@@ -1758,7 +1758,8 @@ class TestScotInterdepartemental:
             collectivites = list(queryset_portant_scot())
             assert collectivites == [collectivite_avec_scot]
 
-            assert not collectivites[0].scots[0].is_interdepartemental
+            scot = next(collectivites[0].scots())
+            assert not scot.is_interdepartemental
 
     @pytest.mark.django_db
     def test_plusieurs_departements(
@@ -1783,7 +1784,8 @@ class TestScotInterdepartemental:
             collectivites = list(queryset_portant_scot())
             assert collectivites == [collectivite_avec_scot]
 
-            assert collectivites[0].scots[0].is_interdepartemental
+            scot = next(collectivites[0].scots())
+            assert scot.is_interdepartemental
 
 
 @pytest.mark.django_db

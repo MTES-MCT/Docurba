@@ -1,5 +1,6 @@
 import logging
 import operator
+from collections.abc import Iterable
 from datetime import datetime
 from enum import IntEnum, StrEnum, auto
 from functools import cached_property
@@ -1645,18 +1646,25 @@ class Collectivite(models.Model):
             core_enums.TypeCollectivite.COMD,
         )
 
+    def scots(self) -> Iterable[Procedure]:
+        return (
+            p
+            for p in self.procedure_set.all()
+            if not p.archived and p.parente_id is None and p.doc_type == "SCOT"
+        )
+
     @cached_property
     def _scots_opposables(self) -> list[Procedure]:
         return [
             scot
-            for scot in self.scots
+            for scot in self.scots()
             if scot.statut == EventCategory.APPROUVE
             and any(commune.is_opposable(scot) for commune in scot.perimetre.all())
         ]
 
     @cached_property
     def _scot_en_cours(self) -> Procedure | None:
-        en_cours = [procedure for procedure in self.scots if procedure.is_en_cours]
+        en_cours = [procedure for procedure in self.scots() if procedure.is_en_cours]
 
         if not en_cours:
             return None
