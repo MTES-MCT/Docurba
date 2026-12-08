@@ -339,10 +339,10 @@ def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
         Procedure.objects.with_events(avant=avant)
         .with_concatenated_topics_as_string()
         .order_by("created_at")
+        .exclude_archived()
+        .filter_principale()
         .filter(
             doc_type="SCOT",
-            parente=None,
-            archived=False,
         )
     )
     return (
@@ -366,9 +366,10 @@ def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
                 ).prefetch_related(
                     models.Prefetch(
                         "procedures",
-                        Procedure.objects.with_events(avant=avant).filter(
-                            doc_type="SCOT", parente=None, archived=False
-                        ),
+                        Procedure.objects.with_events(avant=avant)
+                        .exclude_archived()
+                        .filter_principale()
+                        .filter(doc_type="SCOT"),
                         to_attr="procedures_principales",
                     )
                 ),

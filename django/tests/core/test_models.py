@@ -133,6 +133,21 @@ class TestMaterializedViewFlatMembership:
 
 @pytest.mark.django_db
 class TestProcedureQuerySet:
+    def test_exclude_archived(self) -> None:
+        procedure = ProcedureFactory()
+        ProcedureFactory(doublon_cache_de=procedure)
+        ProcedureFactory(soft_delete=True)
+        procedures = core_models.Procedure.objects.exclude_archived()
+        assert len(procedures) == 1
+        assert procedures[0] == procedure
+
+    def test_filter_principale(self) -> None:
+        procedure = ProcedureFactory()
+        ProcedureFactory(parente=procedure)
+        procedures = core_models.Procedure.objects.filter_principale()
+        assert len(procedures) == 1
+        assert procedures[0] == procedure
+
     def test_with_concatenated_topics_as_string(
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
