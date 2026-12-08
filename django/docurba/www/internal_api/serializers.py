@@ -36,6 +36,7 @@ class BaseCollectiviteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Collectivite
         fields = [
+            "id",
             "codeInsee",
             "siren",
             "type",
@@ -119,6 +120,7 @@ class CommuneSerializer(serializers.ModelSerializer):
     class Meta:
         model = Commune
         fields = [
+            "id",
             "code",
             "type",
             "intitule",
