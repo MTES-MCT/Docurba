@@ -2563,7 +2563,7 @@ class TestCommuneProceduresPrincipales:
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.with_procedures_principales().get()
-            assert commune.procedures_principales == [procedure_principale]
+            assert list(commune.procedures_principales()) == [procedure_principale]
 
     @pytest.mark.django_db
     def test_exclut_archivees(
@@ -2591,7 +2591,7 @@ class TestCommuneProceduresPrincipales:
 
         with django_assert_num_queries(3):
             commune = core_models.Commune.objects.with_procedures_principales().get()
-            assert commune.procedures_principales == [procedure_reelle]
+            assert list(commune.procedures_principales()) == [procedure_reelle]
 
 
 @pytest.mark.django_db
@@ -3396,7 +3396,7 @@ class TestCommuneOpposabilite:
             ).get()
 
         with django_assert_num_queries(0):
-            assert set(commune.procedures_principales) == {
+            assert set(commune.procedures_principales()) == {
                 procedure_opposable_fevrier,
                 procedure_opposable_janvier,
             }

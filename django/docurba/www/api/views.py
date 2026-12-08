@@ -69,7 +69,7 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
                 "opposable": commune.is_opposable(procedure),
             }
             for commune in communes.iterator(chunk_size=1000)
-            for procedure in commune.procedures_principales
+            for procedure in commune.procedures_principales()
         )
         return response
 
@@ -369,7 +369,6 @@ def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
                         .exclude_archived()
                         .filter_principale()
                         .filter(doc_type="SCOT"),
-                        to_attr="procedures_principales",
                     )
                 ),
             ),
