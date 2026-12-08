@@ -148,21 +148,6 @@ class TestProcedureQuerySet:
         assert len(procedures) == 1
         assert procedures[0] == procedure
 
-    def test_with_concatenated_topics_as_string(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        topics = core_models.Topic.objects.filter(name__in=["zan", "forest_fire"])
-        procedure = ProcedureFactory()
-        procedure.topics.add(*topics)
-        with django_assert_num_queries(1):
-            procedure = (
-                core_models.Procedure.objects.with_concatenated_topics_as_string().get(
-                    pk=procedure.pk
-                )
-            )
-        assert hasattr(procedure, "concatenated_topics_as_string")
-        assert procedure.concatenated_topics_as_string == "Feu de forêt,Trajectoire ZAN"
-
     def test_with_events_archived(
         self, django_assert_num_queries: DjangoAssertNumQueries
     ) -> None:
@@ -2562,8 +2547,8 @@ class TestCommuneProceduresPrincipales:
         )
         procedure_principale = procedure_secondaire.parente
 
-        with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+        with django_assert_num_queries(2):
+            commune = core_models.Commune.objects.get()
             assert list(commune.principal_and_active_procedures()) == [
                 procedure_principale
             ]
@@ -2592,8 +2577,8 @@ class TestCommuneProceduresPrincipales:
         )
         procedure_reelle = procedure_doublon.doublon_cache_de
 
-        with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+        with django_assert_num_queries(2):
+            commune = core_models.Commune.objects.get()
             assert list(commune.principal_and_active_procedures()) == [procedure_reelle]
 
 
@@ -2942,7 +2927,9 @@ class TestCommunePlanEnCours:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_en_cours == [
                 procedure_en_cours,
                 procedure_saisie_apres,
@@ -2975,7 +2962,9 @@ class TestCommunePlanEnCours:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_en_cours == [procedure_en_cours]
             assert commune.plan_en_cours == procedure_en_cours
 
@@ -3034,7 +3023,7 @@ class TestCommune:
                 type="Délibération d'approbation", date_evenement=timezone.now()
             )
 
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         siren_or_insee = (
             commune.collectivite_porteuse.siren
             or commune.collectivite_porteuse.code_insee
@@ -3053,13 +3042,13 @@ class TestCommune:
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
         )
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "12345"
         assert commune.collectivite_porteuse_siren == ""
 
         procedure.collectivite_porteuse = commune
         procedure.save()
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "13001"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3071,7 +3060,7 @@ class TestCommune:
             with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "54321"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3087,13 +3076,13 @@ class TestCommune:
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
         )
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == ""
         assert commune.collectivite_porteuse_siren == "123456789"
 
         procedure.collectivite_porteuse = commune
         procedure.save()
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == "13001"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3105,7 +3094,7 @@ class TestCommune:
             with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.collectivite_porteuse_code_insee == ""
         assert commune.collectivite_porteuse_siren == "987654321"
 
@@ -3150,7 +3139,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == [
                 procedure_opposable,
                 procedure_precedente_saisie_apres,
@@ -3192,7 +3183,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == [
                 plan_opposable,
                 schema_opposable,
@@ -3222,7 +3215,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == [procedure_opposable]
 
             assert commune.plan_opposable == procedure_opposable
@@ -3249,7 +3244,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3276,7 +3273,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3306,7 +3305,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3347,7 +3348,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3394,8 +3397,13 @@ class TestCommuneOpposabilite:
             )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales(
-                avant=now - timedelta(days=31)
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    core_models.Procedure.objects.with_events(
+                        avant=now - timedelta(days=31)
+                    ),
+                )
             ).get()
 
         with django_assert_num_queries(0):
@@ -3418,7 +3426,7 @@ class TestCommuneCodeEtat:
     def test_commune_sans_plans(self) -> None:
         CommuneFactory()
 
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.code_etat_simplifie == "99"
         assert commune.code_etat_complet == "9999"
 

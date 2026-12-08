@@ -26,6 +26,24 @@ def format_date(value: datetime | None) -> str | None:
     return None
 
 
+CONCATENATED_TOPICS_AGGS = {
+    "concatenated_topics_as_string": models.aggregates.StringAgg(
+        "topics__display_name",
+        delimiter=models.Value(","),
+        order_by="topics__display_name",
+    )
+}
+
+
+def queryset_procedures_principales(avant: datetime | None = None) -> models.QuerySet:
+    return (
+        Procedure.objects.filter_principale()
+        .exclude_archived()
+        .with_events(avant=avant)
+        .annotate(**CONCATENATED_TOPICS_AGGS)
+    )
+
+
 class PerimetresView(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
@@ -38,7 +56,11 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
         communes = (
             Commune.objects.only("type", "departement", "code_insee", "siren")
             .select_related("collectivite_ptr__code_insee", "collectivite_ptr__siren")
-            .with_procedures_principales(avant=avant)
+            .prefetch_related(
+                models.Prefetch(
+                    "procedures", queryset_procedures_principales(avant=avant)
+                )
+            )
             .order_by("code_insee", "siren")
         )
         if departement := request.GET.get("departement"):
@@ -89,7 +111,11 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
                     Commune.objects.filter(nouvelle_id=models.OuterRef("pk"))
                 )
             )
-            .with_procedures_principales(avant=avant)
+            .prefetch_related(
+                models.Prefetch(
+                    "procedures", queryset_procedures_principales(avant=avant)
+                )
+            )
             .select_related(
                 "departement__region",
                 "intercommunalite__departement__region",
@@ -336,14 +362,14 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
 
 def queryset_portant_scot(avant: datetime | None = None) -> models.QuerySet:
     procedures_qs = (
-        Procedure.objects.with_events(avant=avant)
-        .with_concatenated_topics_as_string()
-        .order_by("created_at")
+        Procedure.objects.order_by("created_at")
         .exclude_archived()
         .filter_principale()
         .filter(
             doc_type="SCOT",
         )
+        .with_events(avant=avant)
+        .annotate(**CONCATENATED_TOPICS_AGGS)
     )
     return (
         Collectivite.objects.distinct()

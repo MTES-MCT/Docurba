@@ -74,13 +74,17 @@ class CommuneAdmin(admin.ModelAdmin):
 
     def get_extra_context(self, object_id) -> dict:
         commune = get_object_or_404(
-            core_models.Commune.objects.with_procedures_principales(), pk=object_id
+            core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    core_models.Procedure.objects.filter_principale()
+                    .exclude_archived()
+                    .order_by("doc_type", "-created_at"),
+                )
+            ),
+            pk=object_id,
         )
-        procedures = (
-            commune.procedures.filter_principale()
-            .with_events()
-            .order_by("doc_type", "-created_at")
-        )
+        procedures = commune.procedures.all()
         for procedure in procedures:
             procedure.is_opposable = commune.is_opposable(procedure)
         return {"procedures": procedures}
@@ -100,7 +104,12 @@ class CommuneAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request) -> models.QuerySet:
         queryset = super().get_queryset(request)
-        return queryset.with_procedures_principales()
+        return queryset.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                core_models.Procedure.objects.filter_principale().exclude_archived(),
+            )
+        )
 
     def get_readonly_fields(self, request, obj=None) -> tuple[str]:
         readonly = super().get_readonly_fields(request, obj)
