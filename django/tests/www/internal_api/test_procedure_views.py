@@ -242,6 +242,7 @@ class TestProcedureList:
             code_insee="30001",
             type=core_enums.TypeCollectivite.COM,
             nom="Aigaliers",
+            id="fb48c069-1111-4ed2-9db3-054e99ea7981",
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
@@ -257,7 +258,9 @@ class TestProcedureList:
             created_at=timezone.now(),
             last_updated_at=timezone.now(),
         )
-        aigremont = core_factories.CommuneFactory(code_insee="30002")
+        aigremont = core_factories.CommuneFactory(
+            code_insee="30002", id="fb48c069-3333-4ed2-9db3-054e99ea7981"
+        )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-444444444444"),
             status=core_enums.ProcedureStatusChoices.EN_COURS,

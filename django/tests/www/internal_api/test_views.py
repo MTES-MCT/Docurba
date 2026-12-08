@@ -81,18 +81,21 @@ class TestCollectivitesAPI:
             type=core_enums.TypeCollectivite.CC,
             departement__code_insee="13",
             nom="Groupement 1",
+            id="fb48c069-33c6-4ed2-3333-054e99ea7981",
         )
         CollectiviteFactory(
             siren="123456789",
             type=core_enums.TypeCollectivite.SIVOM,
             departement__code_insee="84",
             nom="Groupement 2",
+            id="fb48c069-33c6-4ed2-1111-054e99ea7981",
         )
         CollectiviteFactory(
             siren="132435465",
             type=core_enums.TypeCollectivite.SMO,
             departement__code_insee="30",
             nom="Groupement 3",
+            id="fb48c069-33c6-4ed2-2222-054e99ea7981",
         )
         CommuneFactory(for_snapshot=True)
 
@@ -102,6 +105,39 @@ class TestCollectivitesAPI:
 
         assert response.status_code == 200
         assert response.json()["results"] == snapshot()
+
+    def test_list_filter_by_ids(self, api_client: APIClient) -> None:
+        collectivite = CollectiviteFactory(
+            siren="987654321",
+            type=core_enums.TypeCollectivite.CC,
+            departement__code_insee="13",
+            nom="Groupement 1",
+        )
+        CollectiviteFactory(
+            siren="123456789",
+            type=core_enums.TypeCollectivite.SIVOM,
+            departement__code_insee="84",
+            nom="Groupement 2",
+        )
+        commune = CommuneFactory(
+            code_insee="30001",
+            type=core_enums.TypeCollectivite.COM,
+            departement__code_insee="30",
+        )
+        query_params = {
+            "id": commune.pk,
+        }
+        url = f"{reverse('internal_api:collectivites-list')}?{urlencode(query_params, doseq=True)}"
+        response = api_client.get(url, format="json")
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(commune.pk)
+
+        query_params = {
+            "id": [commune.pk, collectivite.pk],
+        }
+        url = f"{reverse('internal_api:collectivites-list')}?{urlencode(query_params, doseq=True)}"
+        response = api_client.get(url, format="json")
+        assert response.json()["count"] == 2
 
     @pytest.mark.parametrize(
         ("query_params"),
@@ -128,12 +164,14 @@ class TestCollectivitesAPI:
             departement__code_insee="13",
             nom="Groupement 1",
             siren="123456789",
+            id="fb48c069-33c6-4ed2-9db3-054e99ea7981",
         )
         CollectiviteFactory(
             type=core_enums.TypeCollectivite.CC,
             departement__code_insee="13",
             nom="Groupement 2",
             siren="123456778",
+            id="fb48c069-33c6-4ed2-1111-054e99ea7981",
         )
         url = f"{reverse('internal_api:collectivites-list')}?{urlencode(query_params)}"
         with assertNumQueries(BASE_QUERIES_COUNT + 1):
@@ -255,6 +293,7 @@ class TestCollectivitesAPI:
             nom="Groupement 1",
             siren="123456789",
             competence_schema=True,
+            id="fb48c069-33c6-4ed2-9db3-054e99ea7981",
         )
         CollectiviteFactory(
             type=core_enums.TypeCollectivite.CC,
@@ -262,6 +301,7 @@ class TestCollectivitesAPI:
             nom="Groupement 2",
             siren="123456778",
             competence_plan=True,
+            id="fb48c069-33c6-4ed2-1111-054e99ea7981",
         )
         CollectiviteFactory(
             type=core_enums.TypeCollectivite.CC,
@@ -270,6 +310,7 @@ class TestCollectivitesAPI:
             siren="987654321",
             competence_plan=True,
             competence_schema=True,
+            id="fb48c069-33c6-4ed2-2222-054e99ea7981",
         )
         url = f"{reverse('internal_api:collectivites-list')}?{urlencode(query_params, doseq=True)}"
         with assertNumQueries(BASE_QUERIES_COUNT + 1):
@@ -279,27 +320,21 @@ class TestCollectivitesAPI:
         assert response.json()["results"] == snapshot()
 
     def test_detail(self, api_client: APIClient) -> None:
-        groupement = CollectiviteFactory(
-            siren="987654321",
-            type=core_enums.TypeCollectivite.CC,
-            departement__code_insee="13",
-            nom="Groupement 1",
-        )
+        groupement = CollectiviteFactory(for_snapshot=True)
 
-        url = reverse(
-            "internal_api:collectivites-detail", args=[groupement.code_insee_unique]
-        )
+        url = reverse("internal_api:collectivites-detail", args=[groupement.pk])
         with assertNumQueries(1):
             response = api_client.get(url, format="json")
 
         assert response.status_code == 200
         assert response.json() == {
+            "id": "fb48c069-33c6-4ed2-0000-054e99ea7981",
             "codeInsee": "",
-            "siren": "987654321",
-            "type": "CC",
-            "intitule": "Groupement 1",
-            "regionCode": "93",
-            "departementCode": "13",
+            "siren": "253000020",
+            "type": "SMO",
+            "intitule": "Syndicat mixte d'équipement de la commune de Beaucaire",
+            "regionCode": "76",
+            "departementCode": "30",
             "intercommunaliteCode": "",
         }
 
@@ -308,24 +343,20 @@ class TestCollectivitesAPI:
             type=core_enums.TypeCollectivite.CC, siren="253000020"
         )
         commune = CommuneFactory(
-            code_insee="30840",
-            type=core_enums.TypeCollectivite.COM,
-            departement__code_insee="30",
-            nom="Commune 1",
+            for_snapshot=True,
             intercommunalite=intercommunalite,
         )
-        url = reverse(
-            "internal_api:collectivites-detail", args=[commune.code_insee_unique]
-        )
+        url = reverse("internal_api:collectivites-detail", args=[commune.pk])
         with assertNumQueries(1):
             response = api_client.get(url, format="json")
 
         assert response.status_code == 200
         assert response.json() == {
-            "codeInsee": "30840",
+            "id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
+            "codeInsee": "30032",
             "siren": "",
             "type": "COM",
-            "intitule": "Commune 1",
+            "intitule": "Beaucaire",
             "regionCode": "76",
             "departementCode": "30",
             "intercommunaliteCode": "253000020",
@@ -391,18 +422,21 @@ class TestCommunesAPI:
             type=core_enums.TypeCollectivite.COM,
             departement__code_insee="13",
             nom="Commune 1",
+            id="fb48c069-33c6-4ed2-1111-054e99ea7981",
         )
         CommuneFactory(
             code_insee="30000",
             type=core_enums.TypeCollectivite.COM,
             departement__code_insee="30",
             nom="Commune 2",
+            id="fb48c069-33c6-4ed2-2222-054e99ea7981",
         )
         CommuneFactory(
             code_insee="84000",
             type=core_enums.TypeCollectivite.COMD,
             departement__code_insee="84",
             nom="Commune 3",
+            id="fb48c069-33c6-4ed2-3333-054e99ea7981",
         )
         url = f"{reverse('internal_api:communes-list')}?{urlencode(query_params, doseq=True)}"
 
@@ -412,13 +446,39 @@ class TestCommunesAPI:
         assert response.status_code == 200
         assert response.json()["results"] == snapshot()
 
-    def test_detail(self, api_client: APIClient) -> None:
-        commune = CommuneFactory(
-            code_insee="30840",
+    def test_list_filter_by_ids(self, api_client: APIClient) -> None:
+        commune_one = CommuneFactory(
+            code_insee="13001",
             type=core_enums.TypeCollectivite.COM,
             departement__code_insee="13",
-            nom="Groupement 1",
         )
+        commune_two = CommuneFactory(
+            code_insee="30002",
+            type=core_enums.TypeCollectivite.COM,
+            departement__code_insee="30",
+        )
+        CommuneFactory(
+            code_insee="30001",
+            type=core_enums.TypeCollectivite.COM,
+            departement__code_insee="30",
+        )
+        query_params = {
+            "id": commune_one.pk,
+        }
+        url = f"{reverse('internal_api:communes-list')}?{urlencode(query_params, doseq=True)}"
+        response = api_client.get(url, format="json")
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(commune_one.pk)
+
+        query_params = {
+            "id": [commune_one.pk, commune_two.pk],
+        }
+        url = f"{reverse('internal_api:communes-list')}?{urlencode(query_params, doseq=True)}"
+        response = api_client.get(url, format="json")
+        assert response.json()["count"] == 2
+
+    def test_detail(self, api_client: APIClient) -> None:
+        commune = CommuneFactory(for_snapshot=True)
 
         url = reverse("internal_api:communes-detail", args=[commune.pk])
         with assertNumQueries(1):
@@ -426,11 +486,12 @@ class TestCommunesAPI:
 
         assert response.status_code == 200
         assert response.json() == {
-            "code": "30840",
+            "id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
+            "code": "30032",
             "type": "COM",
-            "intitule": "Groupement 1",
-            "regionCode": "93",
-            "departementCode": "13",
+            "intitule": "Beaucaire",
+            "departementCode": "30",
+            "regionCode": "76",
             "intercommunaliteCode": "",
         }
 
@@ -439,10 +500,7 @@ class TestCommunesAPI:
             type=core_enums.TypeCollectivite.CC, siren="253000020"
         )
         commune = CommuneFactory(
-            code_insee="30840",
-            type=core_enums.TypeCollectivite.COM,
-            departement__code_insee="13",
-            nom="Groupement 1",
+            for_snapshot=True,
             intercommunalite=intercommunalite,
         )
 
@@ -452,11 +510,12 @@ class TestCommunesAPI:
 
         assert response.status_code == 200
         assert response.json() == {
-            "code": "30840",
+            "id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
+            "code": "30032",
             "type": "COM",
-            "intitule": "Groupement 1",
-            "regionCode": "93",
-            "departementCode": "13",
+            "intitule": "Beaucaire",
+            "departementCode": "30",
+            "regionCode": "76",
             "intercommunaliteCode": "253000020",
         }
 
