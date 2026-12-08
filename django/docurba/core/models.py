@@ -13,8 +13,6 @@ from django.contrib.postgres.functions import RandomUUID, TransactionNow
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MinValueValidator
 from django.db import connection, models
-from django.db.models import Value
-from django.db.models.aggregates import StringAgg
 from django.db.models.constraints import UniqueConstraint
 from django.db.models.functions import Now
 from django.urls import reverse
@@ -286,15 +284,6 @@ class ProcedureQuerySet(models.QuerySet):
                     .values("perimetre__count")
                 ),
                 0,
-            ),
-        )
-
-    def with_concatenated_topics_as_string(self) -> Self:
-        return self.annotate(
-            concatenated_topics_as_string=StringAgg(
-                "topics__display_name",
-                delimiter=Value(","),
-                order_by="topics__display_name",
             ),
         )
 
@@ -1688,18 +1677,6 @@ class Collectivite(models.Model):
 
 
 class CommuneQuerySet(models.QuerySet):
-    def with_procedures_principales(self, *, avant: datetime | None = None) -> Self:
-        procedures_principales = (
-            Procedure.objects.with_concatenated_topics_as_string()
-            .with_events(avant=avant)
-            .filter_principale()
-            .exclude_archived()
-        )
-
-        return self.prefetch_related(
-            models.Prefetch("procedures", procedures_principales)
-        )
-
     def with_opposable(self) -> Self:
         """Return the CommuneProcedure.opposable column.
 

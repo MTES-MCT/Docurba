@@ -14,7 +14,7 @@ from syrupy import SnapshotAssertion
 
 from docurba.core import enums as core_enums
 from docurba.core import models as core_models
-from docurba.www.api.views import queryset_portant_scot
+from docurba.www.api.views import CONCATENATED_TOPICS_AGGS, queryset_portant_scot
 from tests.core.factories import (
     CollectiviteFactory,
     CommuneFactory,
@@ -2203,3 +2203,18 @@ class TestAPIScots:
             assert results[0]["pa_id"] == str(procedure.pk)
         else:
             assert results[0]["pc_id"] == str(procedure.pk)
+
+@pytest.mark.django_db
+class TestAPIUtils:
+    def test_with_concatenated_topics_as_string(
+        self, django_assert_num_queries: DjangoAssertNumQueries
+    ) -> None:
+        topics = core_models.Topic.objects.filter(name__in=["zan", "forest_fire"])
+        procedure = ProcedureFactory()
+        procedure.topics.add(*topics)
+        with django_assert_num_queries(1):
+            procedure = core_models.Procedure.objects.annotate(
+                **CONCATENATED_TOPICS_AGGS
+            ).get(pk=procedure.pk)
+        assert hasattr(procedure, "concatenated_topics_as_string")
+        assert procedure.concatenated_topics_as_string == "Feu de forêt,Trajectoire ZAN"
