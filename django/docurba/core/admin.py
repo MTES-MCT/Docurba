@@ -77,7 +77,7 @@ class CommuneAdmin(admin.ModelAdmin):
             core_models.Commune.objects.with_procedures_principales(), pk=object_id
         )
         procedures = (
-            commune.procedures.filter(parente=None)
+            commune.procedures.filter_principale()
             .with_events()
             .order_by("doc_type", "-created_at")
         )

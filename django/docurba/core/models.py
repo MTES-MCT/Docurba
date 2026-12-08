@@ -224,6 +224,12 @@ for base_doc_type, types in EVENT_CATEGORY_BY_DOC_TYPE.items():
 
 
 class ProcedureQuerySet(models.QuerySet):
+    def exclude_archived(self) -> Self:
+        return self.exclude(archived=True)
+
+    def filter_principale(self) -> Self:
+        return self.filter(parente__isnull=True)
+
     def with_events(self, *, avant: datetime | None = None) -> Self:
         events_qs = (
             Event.objects.exclude_archived()
@@ -1678,7 +1684,8 @@ class CommuneQuerySet(models.QuerySet):
         procedures_principales = (
             Procedure.objects.with_concatenated_topics_as_string()
             .with_events(avant=avant)
-            .filter(parente=None, archived=False)
+            .filter_principale()
+            .exclude_archived()
         )
 
         return self.prefetch_related(
