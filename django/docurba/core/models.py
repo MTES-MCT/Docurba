@@ -249,7 +249,7 @@ class ProcedureQuerySet(models.QuerySet):
                 avant or timezone.now(), output_field=models.DateTimeField()
             )
         ).prefetch_related(
-            models.Prefetch("event_set", events_qs, to_attr="events_prefetched"),
+            models.Prefetch("event_set", events_qs),
         )
 
     def with_collectivite_porteuse_communes_adherentes_count(self) -> Self:
@@ -619,7 +619,7 @@ class Procedure(models.Model):
         # This should be refactored soon. In the meantime, put a dressing on it.
         date_pivot = getattr(self, "with_events__date_pivot", timezone.now())
 
-        for event in reversed(self.events_prefetched):
+        for event in reversed(self.event_set.all()):
             if event.category and (
                 event.category == EventCategory.FIN_ECHEANCE
                 or event.date_evenement <= date_pivot

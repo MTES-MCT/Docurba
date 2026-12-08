@@ -578,8 +578,8 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
     def get_lastEvent(self, obj) -> str | None:  # noqa: ANN001, N802
         # events are ordered antechronologically.
-        if getattr(obj, "events_prefetched", None):
-            instance = obj.events_prefetched[0]
+        instance = obj.event_set.first()
+        if instance:
             serializer = ProcedureEventSerializer(
                 read_only=True, required=False, allow_null=True, instance=instance
             )
@@ -722,6 +722,11 @@ class ProcedureSerializer(serializers.ModelSerializer):
             project_id=project.pk,
         )
         instance.save()
+        # No events exists at procedure creation, so we force django to not request db for events related data (approvalDate, prescriptionDate)
+        models.prefetch_related_objects(
+            [instance],
+            models.Prefetch("event_set", queryset=Event.objects.none()),
+        )
         return instance
 
     def validate_collectiviteCode(self, value: str) -> str:  # noqa: N802
