@@ -1539,40 +1539,6 @@ class Adhesion(models.Model):
 
 
 class CollectiviteQuerySet(models.QuerySet):
-    def portant_scot(self, avant: datetime | None = None) -> Self:
-        procedures_qs = (
-            Procedure.objects.with_events(avant=avant)
-            .with_concatenated_topics_as_string()
-            .order_by("created_at")
-            .filter(
-                doc_type="SCOT",
-                parente=None,
-                archived=False,
-            )
-        )
-        return (
-            self.distinct()
-            .filter(
-                procedure__base_doc_type=core_enums.BaseDocumentType.SCOT,
-                procedure__parente=None,
-                procedure__archived=False,
-            )
-            .select_related("departement__region")
-            .prefetch_related(
-                models.Prefetch(
-                    "procedure_set",
-                    procedures_qs,
-                    to_attr="scots",
-                ),
-                models.Prefetch(
-                    "scots__perimetre",
-                    Commune.objects.with_scots(avant=avant).select_related(
-                        "departement__region",
-                    ),
-                ),
-            )
-        )
-
     def with_communes_adherentes_count(self) -> Self:
         # Same as Procedure.with_collectivite_porteuse_communes_count.
         # To be refactored when working on the COG.
@@ -1718,17 +1684,6 @@ class CommuneQuerySet(models.QuerySet):
         return self.prefetch_related(
             models.Prefetch(
                 "procedures", procedures_principales, to_attr="procedures_principales"
-            )
-        )
-
-    def with_scots(self, avant: datetime | None = None) -> Self:
-        return self.prefetch_related(
-            models.Prefetch(
-                "procedures",
-                Procedure.objects.with_events(avant=avant).filter(
-                    doc_type="SCOT", parente=None, archived=False
-                ),
-                to_attr="procedures_principales",
             )
         )
 
