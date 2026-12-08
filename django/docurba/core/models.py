@@ -1701,9 +1701,7 @@ class CommuneQuerySet(models.QuerySet):
         )
 
         return self.prefetch_related(
-            models.Prefetch(
-                "procedures", procedures_principales, to_attr="procedures_principales"
-            )
+            models.Prefetch("procedures", procedures_principales)
         )
 
     def with_opposable(self) -> Self:
@@ -1753,12 +1751,17 @@ class Commune(Collectivite):
             },
         )
 
+    def principal_and_active_procedures(self) -> Iterable[Procedure]:
+        return (
+            p for p in self.procedures.all() if not p.archived and p.parente_id is None
+        )
+
     @cached_property
     def procedures_principales_approuvees(self) -> list[Procedure]:
         return sorted(
             (
                 procedure
-                for procedure in self.procedures_principales
+                for procedure in self.principal_and_active_procedures()
                 if procedure.type != "Abrogation"
                 and procedure.statut == EventCategory.APPROUVE
             ),
@@ -1770,7 +1773,7 @@ class Commune(Collectivite):
         return sorted(
             (
                 procedure
-                for procedure in self.procedures_principales
+                for procedure in self.principal_and_active_procedures()
                 if procedure.is_en_cours
             ),
             reverse=True,
