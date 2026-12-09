@@ -22,6 +22,7 @@ from docurba.core import enums as core_enums
 from docurba.core.utils import OversizedIndex
 from docurba.users import models as users_models
 from docurba.utils import urls as utils_urls
+from docurba.utils.date import end_of_day
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +230,16 @@ class ProcedureQuerySet(models.QuerySet):
     def filter_principale(self) -> Self:
         return self.filter(parente__isnull=True)
 
-    def with_events(self, *, avant: datetime | None = None) -> Self:
+    def with_date_pivot(self, date_pivot: datetime) -> Self:
+        # See Procedure._date_pivot
+        return self.annotate(
+            _date_pivot=models.Value(
+                date_pivot,
+                output_field=models.DateTimeField(),
+            )
+        )
+
+    def with_events(self) -> Self:
         events_qs = (
             Event.objects.exclude_archived()
             .exclude(date_evenement=None)
@@ -242,11 +252,7 @@ class ProcedureQuerySet(models.QuerySet):
                 "from_sudocuh",
             )
         )
-        return self.annotate(
-            with_events__date_pivot=models.Value(
-                avant or timezone.now(), output_field=models.DateTimeField()
-            )
-        ).prefetch_related(
+        return self.prefetch_related(
             models.Prefetch("event_set", events_qs),
         )
 
@@ -544,6 +550,9 @@ class Procedure(models.Model):
 
     def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
         self._cached_perimetre = kwargs.pop("cached_perimetre", None)
+        # _date_pivot is used to compute procedure temporal informations
+        # See ProcedureQuerySet.with_date_pivot to set it at queryset level
+        self._date_pivot = kwargs.pop("date_pivot", Procedure.get_default_date_pivot())
         super().__init__(*args, **kwargs)
 
     def save(
@@ -573,6 +582,10 @@ class Procedure(models.Model):
             message = 'A secondary procedure must not have a "status".'
             raise ValidationError(message)
         super().clean()
+
+    @staticmethod
+    def get_default_date_pivot() -> datetime:
+        return end_of_day(timezone.localdate())
 
     # We need it to create the procedure.
     @classmethod
@@ -604,17 +617,22 @@ class Procedure(models.Model):
         if self._events_processed:
             return
 
-        # This attribute is set by an annotation on the `with_events` method.
-        # This should be refactored soon. In the meantime, put a dressing on it.
-        date_pivot = getattr(self, "with_events__date_pivot", timezone.now())
-
         for event in reversed(self.event_set.all()):
             if event.category and (
                 event.category == EventCategory.FIN_ECHEANCE
-                or event.date_evenement <= date_pivot
+                or event.date_evenement <= self.date_pivot
             ):
                 setattr(self, event.category, event)
         self._events_processed = True
+
+    @property
+    def date_pivot(self) -> datetime:
+        """Date until which events are taken into account to calculate the temporal information of the procedure."""
+        return self._date_pivot
+
+    @date_pivot.setter
+    def date_pivot(self, value: datetime) -> None:
+        self._date_pivot = value
 
     @property
     def _perimetre(self) -> models.QuerySet:
@@ -741,18 +759,15 @@ class Procedure(models.Model):
         if not self.dernier_event_impactant:
             return None
 
-        # This attribute is set by an annotation on the `with_events` method.
-        # This should be refactored soon. In the meantime, put a dressing on it.
-        date_pivot = getattr(self, "with_events__date_pivot", timezone.now())
-        if self.date_fin_echeance and self.date_fin_echeance < date_pivot:
+        if self.date_fin_echeance and self.date_fin_echeance < self.date_pivot:
             return EventCategory.CADUC
         return self.dernier_event_impactant.category
 
-    def last_event(self, date_pivot: datetime) -> "Event | None":
+    def last_event(self) -> "Event | None":
         events = (
             event
             for event in self.event_set.all()
-            if event.date_evenement <= date_pivot
+            if event.date_evenement <= self.date_pivot
         )
         return max(
             events,
@@ -760,7 +775,7 @@ class Procedure(models.Model):
             default=None,
         )
 
-    def last_impactful_event(self, date_pivot: datetime) -> "Event | None":
+    def last_impactful_event(self) -> "Event | None":
         # Prefetch events with filter_impactful to avoid N+1 queries
         # Example : models.Prefetch("event_set", queryset=Event.objects.filter_impactful()
 
@@ -770,7 +785,7 @@ class Procedure(models.Model):
         impactful_events = (
             event
             for event in self.event_set.all()
-            if event.is_impactful and event.date_evenement <= date_pivot
+            if event.is_impactful and event.date_evenement <= self.date_pivot
         )
         return max(
             impactful_events,
@@ -778,13 +793,11 @@ class Procedure(models.Model):
             default=None,
         )
 
-    def compute_status(
-        self, date_pivot: datetime
-    ) -> core_enums.ProcedureStatusChoices | None:
+    def compute_status(self) -> core_enums.ProcedureStatusChoices | None:
         if self.parente_id:
             return None
 
-        last_event = self.last_impactful_event(date_pivot)
+        last_event = self.last_impactful_event()
         if last_event is None:
             return self.INITIAL_STATUS
         return core_enums.ProcedureStatusChoices(last_event.event_type.impact)
@@ -2043,9 +2056,7 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
         return self.commune.departement.code_insee
 
     @staticmethod
-    def get_opposables_for_commune(
-        commune: Commune, date_pivot: datetime
-    ) -> list["CommuneProcedure"]:
+    def get_opposables_for_commune(commune: Commune) -> list["CommuneProcedure"]:
         commune_procedures = (
             commune_procedure
             for commune_procedure in commune.procedures_through.all()
@@ -2055,25 +2066,18 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
 
         last_opposable_events = []
         for commune_procedure in commune_procedures:
-            impactful_events = (
-                event
-                for event in commune_procedure.procedure.event_set.all()
-                if event.is_impactful and event.date_evenement <= date_pivot
-            )
-
-            last_event = max(
-                impactful_events,
-                key=attrgetter("date_evenement"),
-                default=None,
-            )
+            last_impactful_event = commune_procedure.procedure.last_impactful_event()
 
             if (
-                last_event
-                and last_event.event_type.impact
+                last_impactful_event
+                and last_impactful_event.event_type.impact
                 == core_enums.ProcedureStatusChoices.OPPOSABLE
             ):
                 last_opposable_events.append(
-                    {"event": last_event, "commune_procedure": commune_procedure}
+                    {
+                        "event": last_impactful_event,
+                        "commune_procedure": commune_procedure,
+                    }
                 )
 
         opposable_scot = max(
