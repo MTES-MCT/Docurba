@@ -41,7 +41,6 @@ export default {
     { src: '~/plugins/supabase.js' },
     { src: '~/plugins/supabaseAdmin.js', mode: 'server' },
     { src: '~/plugins/utils.js' },
-    { src: '~/plugins/nuxt-api.js', mode: 'client' },
     { src: '~/plugins/user.js' }, // Need to be after supabase plugin
     { src: '~/plugins/auth.js' }, // Need to be after user plugin
     { src: '~/plugins/pac.js' },
@@ -52,6 +51,7 @@ export default {
     { src: '~/plugins/rules.js' },
     { src: '~/plugins/githubRefs.js' },
     { src: '~/plugins/django-api.js', mode: 'client' }, // Need to be before urbanisator plugin
+    { src: '~/plugins/nuxt-api.js', mode: 'client' },
     { src: '~/plugins/collectivite.js', mode: 'client' },
     { src: '~/plugins/department.js', mode: 'client' },
     { src: '~/plugins/region.js', mode: 'client' },
