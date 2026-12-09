@@ -566,12 +566,9 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
     def to_representation(self, value: str) -> dict:
         result = super().to_representation(value)
-        last_event = None
-        last_impactful_event = None
-        if "date_pivot" in self.context:
-            date_pivot = self.context["date_pivot"]
-            last_event = value.last_event(date_pivot=date_pivot)
-            last_impactful_event = value.last_impactful_event(date_pivot=date_pivot)
+
+        last_event = value.last_event()
+        last_impactful_event = value.last_impactful_event()
 
         result["lastEvent"] = (
             ProcedureEventSerializer(instance=last_event).data if last_event else None
