@@ -713,14 +713,22 @@ class ProcedureSerializer(serializers.ModelSerializer):
         ProcedureTopic.objects.bulk_create(procedure_topics)
 
         # Invitations
-        ProjectSharing.objects.create(
-            user_email=self.context["request"].user.email,
-            shared_by_id=owner_id,
-            notified=False,
-            role=ProjectSharingRoleType.WRITE_FRISE,
-            archived=False,
+        user_email = self.context["request"].user.email
+        # There is a unique constraint on these three columns.
+        invitation_exists = ProjectSharing.objects.filter(
+            user_email=user_email,
             project_id=project.pk,
-        )
+            role=ProjectSharingRoleType.WRITE_FRISE,
+        ).exists()
+        if not invitation_exists:
+            ProjectSharing.objects.create(
+                user_email=user_email,
+                shared_by_id=owner_id,
+                notified=False,
+                role=ProjectSharingRoleType.WRITE_FRISE,
+                archived=False,
+                project_id=project.pk,
+            )
         instance.save()
         return instance
 
