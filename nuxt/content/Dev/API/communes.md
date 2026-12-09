@@ -13,6 +13,8 @@ https://docurba.beta.gouv.fr/api/communes?departement=01&avant=2026-01-01
 
 Cet endpoint retourne les données par communes avec des informations sur l'intercommunalité, la collectivité porteuse, le plan en cours et le plan opposable.
 
+Il est possible que certaines lignes ne renvoient aucune valeur : en effet, un travail est en cours pour intégrer les derniers COG (base de données fournie par l'Insee) et dernières mises à jour de [Banatic](https://www.banatic.interieur.gouv.fr/).
+
 ### Requête
 
 #### Endpoint
