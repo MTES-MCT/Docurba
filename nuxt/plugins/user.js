@@ -64,7 +64,7 @@ function handleRedirect ({ event, nuxtApi, router, user }) {
         userData: {
           email: user.email
         }
-      }, { user })
+      })
       router.push({ name: 'collectivites-code_collectivite', params: { code_collectivite: user.profile.collectivite_id }, query })
       break
     default:
