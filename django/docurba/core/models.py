@@ -243,23 +243,6 @@ class ProcedureQuerySet(models.QuerySet):
             )
         )
 
-    def with_events(self) -> Self:
-        events_qs = (
-            Event.objects.exclude_archived()
-            .exclude(date_evenement=None)
-            .only(
-                "type",
-                "date_evenement",
-                "is_valid",
-                "procedure_id",
-                "visibility",
-                "from_sudocuh",
-            )
-        )
-        return self.prefetch_related(
-            models.Prefetch("event_set", events_qs),
-        )
-
     def with_collectivite_porteuse_communes_adherentes_count(self) -> Self:
         # On utilise une Subquery plutôt qu'une expression directe pour permettre
         # à Django d'ignorer la Subquery quand il fait des count(*) dans l'admin,
@@ -618,9 +601,13 @@ class Procedure(models.Model):
             return
 
         for event in reversed(self.event_set.all()):
-            if event.category and (
-                event.category == EventCategory.FIN_ECHEANCE
-                or event.date_evenement <= self.date_pivot
+            if (
+                event.category
+                and event.date_evenement
+                and (
+                    event.category == EventCategory.FIN_ECHEANCE
+                    or event.date_evenement <= self._date_pivot
+                )
             ):
                 setattr(self, event.category, event)
         self._events_processed = True

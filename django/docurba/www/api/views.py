@@ -7,7 +7,13 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from rest_framework import generics
 
 from docurba.core.enums import BaseDocumentType, TypeCollectivite
-from docurba.core.models import Collectivite, Commune, Procedure, get_default_date_pivot
+from docurba.core.models import (
+    Collectivite,
+    Commune,
+    Event,
+    Procedure,
+    get_default_date_pivot,
+)
 from docurba.utils.api.views import PublicAPIView
 from docurba.utils.date import end_of_day
 
@@ -35,6 +41,21 @@ CONCATENATED_TOPICS_AGGS = {
 }
 
 
+def queryset_events() -> models.QuerySet:
+    return (
+        Event.objects.exclude_archived()
+        .exclude(date_evenement=None)
+        .only(
+            "type",
+            "date_evenement",
+            "is_valid",
+            "procedure_id",
+            "visibility",
+            "from_sudocuh",
+        )
+    )
+
+
 def queryset_procedures_principales(
     date_pivot: datetime,
 ) -> models.QuerySet:
@@ -42,8 +63,10 @@ def queryset_procedures_principales(
         Procedure.objects.filter_principale()
         .exclude_archived()
         .with_date_pivot(date_pivot)
-        .with_events()
         .annotate(**CONCATENATED_TOPICS_AGGS)
+        .prefetch_related(
+            models.Prefetch("event_set", queryset_events()),
+        )
     )
 
 
@@ -363,18 +386,21 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
         return response
 
 
-def queryset_portant_scot(date_pivot: datetime) -> models.QuerySet:
-    procedures_qs = (
-        Procedure.objects.order_by("created_at")
-        .exclude_archived()
+def queryset_procedures(date_pivot: datetime) -> models.QuerySet:
+    return (
+        Procedure.objects.exclude_archived()
         .filter_principale()
         .filter(
             doc_type="SCOT",
         )
         .with_date_pivot(date_pivot)
-        .with_events()
-        .annotate(**CONCATENATED_TOPICS_AGGS)
+        .prefetch_related(
+            models.Prefetch("event_set", queryset_events()),
+        )
     )
+
+
+def queryset_portant_scot(date_pivot: datetime) -> models.QuerySet:
     return (
         Collectivite.objects.distinct()
         .filter(
@@ -386,21 +412,16 @@ def queryset_portant_scot(date_pivot: datetime) -> models.QuerySet:
         .prefetch_related(
             models.Prefetch(
                 "procedure_set",
-                procedures_qs,
+                queryset_procedures(date_pivot)
+                .annotate(**CONCATENATED_TOPICS_AGGS)
+                .order_by("created_at"),
             ),
             models.Prefetch(
                 "procedure_set__perimetre",
                 Commune.objects.select_related(
                     "departement__region",
                 ).prefetch_related(
-                    models.Prefetch(
-                        "procedures",
-                        Procedure.objects.exclude_archived()
-                        .filter_principale()
-                        .filter(doc_type="SCOT")
-                        .with_date_pivot(date_pivot)
-                        .with_events(),
-                    )
+                    models.Prefetch("procedures", queryset_procedures(date_pivot))
                 ),
             ),
         )

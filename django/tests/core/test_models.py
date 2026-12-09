@@ -148,20 +148,6 @@ class TestProcedureQuerySet:
         assert len(procedures) == 1
         assert procedures[0] == procedure
 
-    def test_with_events_archived(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        procedure = ProcedureFactory()
-        event_not_archived = EventFactory(procedure=procedure)
-        EventFactory(procedure=procedure, archived=True)
-
-        with django_assert_num_queries(2):
-            procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
-
-        events = procedure.event_set.all()
-        assert len(events) == 1
-        assert events[0].id == event_not_archived.id
-
     def test_most_recently_shared_to_profile_email(self) -> None:
         guest = ProfileFactory()
         # Old sharing
@@ -861,7 +847,7 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure = core_models.Procedure.objects.with_events().first()
+            procedure = core_models.Procedure.objects.first()
 
             assert procedure.date_approbation is None
             assert procedure.date_prescription is None
@@ -902,7 +888,9 @@ class TestProcedureDates:
 
         with django_assert_num_queries(2):
             procedure_with_events = (
-                core_models.Procedure.objects.with_date_pivot().with_events().first()
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
             )
 
             assert getattr(procedure_with_events, date_attribute) == now
@@ -935,7 +923,9 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().first()
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).first()
 
             assert getattr(procedure_with_events, date_attribute) is None
 
@@ -974,7 +964,7 @@ class TestProcedureDates:
                 core_models.Procedure.objects.with_date_pivot(
                     date_fin_echeance - timedelta(days=2)
                 )
-                .with_events()
+                .prefetch_related("event_set")
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) is None
@@ -985,7 +975,7 @@ class TestProcedureDates:
                 core_models.Procedure.objects.with_date_pivot(
                     date_fin_echeance - timedelta(days=1)
                 )
-                .with_events()
+                .prefetch_related("event_set")
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) is None
@@ -994,7 +984,7 @@ class TestProcedureDates:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot(date_fin_echeance)
-                .with_events()
+                .prefetch_related("event_set")
                 .first()
             )
             assert getattr(procedure_with_events, date_attribute) == date_fin_echeance
@@ -1304,10 +1294,8 @@ class TestProcedureDelaiApprobation:
                 type="Prescription", date_evenement=date_prescription
             )
 
-        procedure_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure.id)
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot().get(
+            id=procedure.id
         )
         assert procedure_with_events.delai_d_approbation is None
 
@@ -1326,10 +1314,8 @@ class TestProcedureDelaiApprobation:
             type="Délibération d'approbation", date_evenement=now
         )
 
-        procedure_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure.id)
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot().get(
+            id=procedure.id
         )
         assert procedure_with_events.delai_d_approbation == 31
 
@@ -1355,14 +1341,10 @@ class TestProcedureSort:
         )
 
         procedure_recent_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_recente.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
         procedure_vieille_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_vieille.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1385,14 +1367,10 @@ class TestProcedureSort:
         )
 
         procedure_recent_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_recente.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
         procedure_vieille_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_vieille.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1422,14 +1400,10 @@ class TestProcedureSort:
         )
 
         procedure_recent_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_recente.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
         procedure_vieille_with_events = (
-            core_models.Procedure.objects.with_date_pivot()
-            .with_events()
-            .get(id=procedure_vieille.id)
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1446,10 +1420,10 @@ class TestProcedureSort:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
 
-        procedure_recent_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_recent_with_events = core_models.Procedure.objects.get(
             id=procedure_recente.id
         )
-        procedure_vieille_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_vieille_with_events = core_models.Procedure.objects.get(
             id=procedure_vieille.id
         )
 
@@ -1475,7 +1449,7 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -1502,7 +1476,7 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -1539,11 +1513,9 @@ class TestProcedureStatut:
         procedure.event_set.create(
             type="Fin d'échéance", date_evenement=now + timedelta(days=6 * 365)
         )
-        procedure_with_events = (
-            core_models.Procedure.objects.with_date_pivot(now + annee_limite)
-            .with_events()
-            .get(id=procedure.id)
-        )
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot(
+            now + annee_limite
+        ).get(id=procedure.id)
 
         assert procedure_with_events.statut == statut
 
@@ -1582,7 +1554,7 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot(now - jour_limite)
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -1618,7 +1590,7 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -1634,9 +1606,9 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1658,7 +1630,7 @@ class TestProcedureStatut:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -1682,9 +1654,9 @@ class TestProcedureStatut:
 
         assert event.category is None
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1704,9 +1676,9 @@ class TestProcedureStatut:
 
         assert event.category is None
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1727,9 +1699,9 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure_secondaire.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure_secondaire.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1766,7 +1738,9 @@ class TestProcedureStatut:
 
         with django_assert_num_queries(2):
             procedure_with_events = (
-                core_models.Procedure.objects.with_date_pivot().with_events().first()
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
             )
 
             assert procedure_with_events.dernier_event_impactant == approbation
@@ -1800,7 +1774,9 @@ class TestProcedureStatut:
 
         with django_assert_num_queries(2):
             procedure_with_events = (
-                core_models.Procedure.objects.with_date_pivot().with_events().first()
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
             )
 
             assert procedure_with_events.dernier_event_impactant == abandon
@@ -1818,9 +1794,9 @@ class TestProcedureStatut:
 
         assert event.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -2150,7 +2126,7 @@ class TestProcedureEnCours:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -2177,7 +2153,7 @@ class TestProcedureEnCours:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -2204,7 +2180,7 @@ class TestProcedureEnCours:
         with django_assert_num_queries(2):
             procedure_with_events = (
                 core_models.Procedure.objects.with_date_pivot()
-                .with_events()
+                .prefetch_related("event_set")
                 .get(id=procedure.id)
             )
 
@@ -2500,7 +2476,7 @@ class TestEventUpdate:
             with_event__category=core_models.EventCategory.PUBLICATION_PERIMETRE,
             base_doc_type=core_enums.BaseDocumentType.CC,
         )
-        procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
+        procedure = core_models.Procedure.objects.get(pk=procedure.pk)
         procedure.status = procedure.statut
         assert procedure.status == core_models.EventCategory.PUBLICATION_PERIMETRE
 
@@ -2518,7 +2494,7 @@ class TestEventUpdate:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
+        procedure = core_models.Procedure.objects.get(pk=procedure.pk)
         procedure.status = procedure.statut
         assert not procedure.perimetre_through.first().opposable
 
@@ -3692,7 +3668,11 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(2):
-            procedures = core_models.Procedure.objects.with_date_pivot().with_events()
+            procedures = (
+                core_models.Procedure.objects.with_date_pivot().prefetch_related(
+                    "event_set"
+                )
+            )
 
             assert all(
                 procedure.statut == core_models.EventCategory.APPROUVE
@@ -3705,7 +3685,7 @@ class TestCommuneOpposabilite:
                     "procedures",
                     core_models.Procedure.objects.with_date_pivot(
                         now - timedelta(days=31)
-                    ).with_events(),
+                    ).prefetch_related("event_set"),
                 )
             ).get()
 
