@@ -153,8 +153,8 @@ export default async ({ $axios, $supabase, app }, inject) => {
         if (event === 'INITIAL_SESSION ' || !currentSession) {
           const user = await updateUser(session)
           user.supabase_access_token = session.access_token
+          user.supabase_refresh_token = session.refresh_token
 
-          // console.log('user updated')
           handleRedirect({
             axios: $axios,
             event,

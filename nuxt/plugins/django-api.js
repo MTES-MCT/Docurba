@@ -8,7 +8,7 @@ export default ({ $axios, $user }, inject) => {
 
   function getRequestHeaders () {
     return $user.supabase_access_token
-      ? { 'Supabase-Authorization': $user.supabase_access_token }
+      ? { 'Supabase-Authorization': $user.supabase_access_token, 'Supabase-Authorization-Refresh': $user.supabase_refresh_token }
       : undefined
   }
 

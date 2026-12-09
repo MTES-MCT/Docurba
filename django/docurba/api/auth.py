@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest
 from rest_framework import authentication, exceptions
-from supabase import Client, ClientOptions
+from supabase import Client
 from supabase.httpx import create_client
 from supabase_auth.errors import AuthApiError, AuthSessionMissingError, UserDoesntExist
 
@@ -15,7 +15,6 @@ class SupabaseClient:
         self.client = create_client(
             settings.SUPABASE_URL,
             settings.SUPABASE_ANON_KEY,
-            options=ClientOptions(persist_session=False),
         )
 
 
@@ -24,13 +23,14 @@ class SupabaseAuthentication(authentication.BaseAuthentication):
         self.supabase_client = SupabaseClient().client
 
     def authenticate(self, request: HttpRequest):  # noqa: ANN201
-        access_key = request.headers.get("Supabase-Authorization")
+        access_key = request.headers.get("Supabase-Authorization", "")
+        refresh_token = request.headers.get("Supabase-Authorization-Refresh", "")
         if not access_key:
             return None
 
         try:
             self.supabase_client.auth.set_session(
-                access_token=access_key, refresh_token=""
+                access_token=access_key, refresh_token=refresh_token
             )
             session = self.supabase_client.auth.get_session()
 
