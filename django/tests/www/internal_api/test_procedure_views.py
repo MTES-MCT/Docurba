@@ -1113,27 +1113,29 @@ class TestProcedureCreation:
         3  # check user rights,
         + 3  # for validating params.
         + 1  # for saving the procedure.
-        + 1  # to get the perimetre # 7
-        + 1  # to save the perimetre # 8
-        + 1  # to create the project # 9
-        + 1  # to list topics # 10
-        + 1  # to create procedure topics # 11
-        + 1  # to save it again # 12
+        + 1  # to get the perimetre
+        + 1  # to save the perimetre
+        + 1  # to create the project
+        + 1  # to list topics
+        + 1  # to create procedure topics
+        + 1  # to save it again
+        + 1  # check invitation does not exist
         + 1  # to create in projects_sharing
-        + 7  # to serialize # 19
+        + 7  # to serialize
     )
     PS_BASE_QUERIES = (
         3  # check user rights
         + 3  # for validating params.
         + 1  # to fetch the principal procedure
-        + 1  # for creating # 5
-        + 3  # for saving the perimeter # 8
-        + 1  # for getting the topics # 9
-        + 1  # for saving ProcedureTopic # 10
-        + 1  # for computing procedure.doc_type for procedure.dynamic_doc_type # 11
+        + 1  # for creating
+        + 3  # for saving the perimeter
+        + 1  # for getting the topics
+        + 1  # for saving ProcedureTopic
+        + 1  # for computing procedure.doc_type for procedure.dynamic_doc_type
+        + 1  # check invitation does not exist
         + 1  # to create in projects_sharing
-        + 1  # to save the instance again # 12
-        + 7  # to serialize the result # 20
+        + 1  # to save the instance again
+        + 7  # to serialize the result
     )
 
     @property
@@ -2146,6 +2148,73 @@ class TestProcedureCreation:
             project_id=principal_procedure.project
         )
         assert shared_project.user_email == logged_in_profile.email
+        assert str(shared_project.shared_by.pk) == logged_in_profile.pk
+        assert shared_project.notified is False
+        assert shared_project.role == core_enums.ProjectSharingRoleType.WRITE_FRISE
+        assert shared_project.archived is False
+
+    def test_project_sharing_secondary_procedure__two_procedures(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        principal_procedure = core_factories.ProcedureFactory(
+            pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-111111111111"),
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=perimetre,
+            numero="1",
+            for_snapshot=True,
+            status=core_enums.ProcedureStatusChoices.EN_COURS,
+        )
+
+        post_data = {
+            "collectiviteCode": "",
+            "perimetreCodes": "",
+            "docType": "",
+            "number": "3",
+            "type": core_enums.ProcedureType.MISE_A_JOUR,
+            "startedBeforeHuwartLaw": True,
+            "topicsList": ["zan", "coastline", "other"],
+            "otherTopicComment": "I love coastlines.",
+            "parentId": str(principal_procedure.pk),
+            "nameComplement": "complément du nom",
+        }
+        # Create one procedure
+        with api_client_with_auth(profile=logged_in_profile) as api_client:
+            response = api_client.post(self.url, data=post_data)
+        assert response.status_code == 201
+
+        assert core_models.Procedure.objects.count() == 2
+        shared_project = core_models.ProjectSharing.objects.get(
+            project_id=principal_procedure.project
+        )
+        assert shared_project.user_email == logged_in_profile.email
+        assert str(shared_project.shared_by.pk) == logged_in_profile.pk
+        assert shared_project.notified is False
+        assert shared_project.role == core_enums.ProjectSharingRoleType.WRITE_FRISE
+        assert shared_project.archived is False
+
+        # Then create a second one. It should be allowed and it should not modify the original invitation.
+        post_data = {
+            "collectiviteCode": "",
+            "perimetreCodes": "",
+            "docType": "",
+            "number": "3",
+            "type": core_enums.ProcedureType.MISE_A_JOUR,
+            "startedBeforeHuwartLaw": True,
+            "topicsList": ["zan", "coastline", "other"],
+            "otherTopicComment": "I love coastlines.",
+            "parentId": str(principal_procedure.pk),
+            "nameComplement": "complément du nom",
+        }
+        with api_client_with_auth(profile=logged_in_profile) as api_client:
+            response = api_client.post(self.url, data=post_data)
+        assert response.status_code == 201
+        shared_project.refresh_from_db()
         assert str(shared_project.shared_by.pk) == logged_in_profile.pk
         assert shared_project.notified is False
         assert shared_project.role == core_enums.ProjectSharingRoleType.WRITE_FRISE
