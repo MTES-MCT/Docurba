@@ -50,6 +50,7 @@ CORS_ALLOWED_ORIGINS = ["http://localhost:3000"]
 CORS_ALLOW_HEADERS = [
     *default_headers,
     "supabase-authorization",
+    "supabase-authorization-refresh",
 ]
 
 if bool(env.str("SENDGRID_API_KEY", default="")):
