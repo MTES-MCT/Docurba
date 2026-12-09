@@ -30,7 +30,7 @@ function shouldRedirect (event) {
   return !!hashObject.access_token && hashObject.type === 'recovery'
 }
 
-function handleRedirect ({ event, nuxtApi, router, user }) {
+function handleRedirect ({ axios, event, router, user }) {
   if (!shouldRedirect(event)) {
     return
   }
@@ -60,9 +60,17 @@ function handleRedirect ({ event, nuxtApi, router, user }) {
       break
 
     case 'collectivite':
-      nuxtApi.post('/api/pipedrive/collectivite_inscrite', {
-        userData: {
-          email: user.email
+      // The user plugin is imported before the nuxtApi plugin
+      // so we can't call the nuxtApi here
+      axios.post(`${process.env.APP_URL}/api/pipedrive/collectivite_inscrite`, {
+        method: 'post',
+        headers: {
+          'Supabase-Authorization': user.supabase_access_token
+        },
+        data: {
+          userData: {
+            email: user.email
+          }
         }
       })
       router.push({ name: 'collectivites-code_collectivite', params: { code_collectivite: user.profile.collectivite_id }, query })
@@ -74,7 +82,7 @@ function handleRedirect ({ event, nuxtApi, router, user }) {
 
 // Mandatory for SonarQube
 // eslint-disable-next-line import/no-anonymous-default-export
-export default async ({ $nuxtApi, $supabase, app }, inject) => {
+export default async ({ $axios, $supabase, app }, inject) => {
   let user = Vue.observable({ ...defaultUser })
 
   async function updateUser (session, retry = true) {
@@ -148,8 +156,8 @@ export default async ({ $nuxtApi, $supabase, app }, inject) => {
 
           // console.log('user updated')
           handleRedirect({
+            axios: $axios,
             event,
-            nuxtApi: $nuxtApi,
             router: app.router,
             user
           })
