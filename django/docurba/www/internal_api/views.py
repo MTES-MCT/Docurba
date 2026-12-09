@@ -1,12 +1,10 @@
 import logging
-from datetime import datetime
 from urllib.request import Request
 
 import supabase_auth.errors as supabase_errors
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.utils import timezone
 from rest_framework import generics, status, viewsets
 from rest_framework.response import Response
 from sendgrid_backend.mail import HTTPError
@@ -17,7 +15,6 @@ from docurba.core import enums as core_enums
 from docurba.core import models as core_models
 from docurba.users import models as users_models
 from docurba.utils.api.views import PublicAPIView
-from docurba.utils.date import end_of_day
 from docurba.www.internal_api import filters as custom_filters
 from docurba.www.internal_api import serializers as core_serializers
 
@@ -140,16 +137,19 @@ class EventViewSet(viewsets.ModelViewSet):
         self._synchronize_status(serializer.instance.procedure)
 
     def _synchronize_status(self, procedure: core_models.Procedure) -> None:
-        date_pivot = end_of_day(timezone.localdate())
+        procedure.date_pivot = core_models.get_default_date_pivot()
         # See Procedure.compute_status
         models.prefetch_related_objects(
             [procedure],
             models.Prefetch(
-                "event_set", queryset=core_models.Event.objects.filter_impactful()
+                "event_set",
+                queryset=core_models.Event.objects.filter_impactful(
+                    date_pivot=procedure.date_pivot
+                ),
             ),
         )
         old_status = procedure.status
-        new_status = procedure.compute_status(date_pivot=date_pivot)
+        new_status = procedure.compute_status()
         if new_status == old_status:
             return
 
@@ -157,10 +157,10 @@ class EventViewSet(viewsets.ModelViewSet):
         procedure.save(update_fields=["status"], update_denormalized_fields=False)
 
         if core_enums.ProcedureStatusChoices.OPPOSABLE in [old_status, new_status]:
-            self._sync_commune_procedure_opposability(procedure, date_pivot)
+            self._sync_commune_procedure_opposability(procedure)
 
     def _sync_commune_procedure_opposability(
-        self, procedure: core_models.Procedure, date_pivot: datetime
+        self, procedure: core_models.Procedure
     ) -> None:
         # Update the opposable flag on every perimetre line of this
         # procedure's communes, following the commune-level view of
@@ -170,18 +170,17 @@ class EventViewSet(viewsets.ModelViewSet):
             .distinct()
             .prefetch_related(
                 models.Prefetch(
-                    "procedures_through",
-                    queryset=core_models.CommuneProcedure.objects.select_related(
-                        "procedure"
-                    ).prefetch_related(
-                        models.Prefetch(
-                            "procedure__event_set",
-                            queryset=core_models.Event.objects.filter_impactful(
-                                date_pivot=date_pivot
-                            ),
-                        )
+                    "procedures_through__procedure",
+                    queryset=core_models.Procedure.objects.with_date_pivot(
+                        procedure.date_pivot
                     ),
-                )
+                ),
+                models.Prefetch(
+                    "procedures_through__procedure__event_set",
+                    queryset=core_models.Event.objects.filter_impactful(
+                        date_pivot=procedure.date_pivot
+                    ),
+                ),
             )
         )
 
@@ -190,7 +189,7 @@ class EventViewSet(viewsets.ModelViewSet):
             opposable_line_ids = {
                 line.id
                 for line in core_models.CommuneProcedure.get_opposables_for_commune(
-                    commune, date_pivot=date_pivot
+                    commune
                 )
             }
             for perimetre_line in commune.procedures_through.all():
@@ -286,6 +285,7 @@ class ProcedureViewSet(viewsets.ModelViewSet):
             )
         return (
             procedures_qs.defer(None)
+            .with_date_pivot()
             .with_collectivite_porteuse_communes_adherentes_count()
             .with_perimetre_without_deleguees_count()
             .select_related(
@@ -316,11 +316,6 @@ class ProcedureViewSet(viewsets.ModelViewSet):
             )
             .order_by("pk")
         )
-
-    def get_serializer_context(self) -> dict:
-        context = super().get_serializer_context()
-        context["date_pivot"] = end_of_day(timezone.localdate())
-        return context
 
     def update(self) -> Response:
         return NotImplementedError

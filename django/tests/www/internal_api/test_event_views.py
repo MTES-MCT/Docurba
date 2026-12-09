@@ -966,7 +966,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-list")
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.post(url, format="json", data=data)
 
@@ -991,7 +991,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1025,7 +1025,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.delete(
                 url,
@@ -1066,7 +1066,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1111,7 +1111,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1147,7 +1147,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1179,7 +1179,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1213,7 +1213,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         url = reverse("internal_api:events-detail", args=[event.pk])
         with (
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}
@@ -1252,7 +1252,7 @@ class TestEventAPISynchronizeCommuneProcedureOpposability:
         with (
             timezone.override(ZoneInfo("Pacific/Tahiti")),  # UTC-10
             api_client_with_auth(ProfileFactory(verified=True)) as api_client,
-            django_assert_num_queries(11),
+            django_assert_num_queries(12),
         ):
             response = api_client.patch(
                 url, format="json", data={"description": "test"}

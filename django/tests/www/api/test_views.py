@@ -1484,7 +1484,7 @@ class TestCollectivitePortantScot:
         )
 
         with django_assert_num_queries(4):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             assert collectivites[0].scots_pour_csv == [(None, scot_en_cours)]
@@ -1508,7 +1508,7 @@ class TestCollectivitePortantScot:
         )
 
         with django_assert_num_queries(1):
-            assert list(queryset_portant_scot()) == []
+            assert list(queryset_portant_scot(timezone.now())) == []
 
     @pytest.mark.django_db
     def test_ignore_procedures_secondaires(
@@ -1523,7 +1523,7 @@ class TestCollectivitePortantScot:
         )
 
         with django_assert_num_queries(1):
-            assert list(queryset_portant_scot()) == []
+            assert list(queryset_portant_scot(timezone.now())) == []
 
     @pytest.mark.django_db
     @freeze_time("2024-02-02")
@@ -1549,7 +1549,7 @@ class TestCollectivitePortantScot:
             scots_opposables.append(scot_opposable)
 
         with django_assert_num_queries(6):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             assert collectivites[0].scots_pour_csv == [(scots_opposables[1], None)]
@@ -1576,7 +1576,7 @@ class TestCollectivitePortantScot:
             scots_en_cours.append(scot_en_cours)
 
         with django_assert_num_queries(4):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             assert len(collectivites[0].scots_pour_csv) == 1
@@ -1636,7 +1636,7 @@ class TestCollectivitePortantScot:
         )
 
         with django_assert_num_queries(6):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite]
 
             assert set(collectivites[0].scots_pour_csv) == {
@@ -1678,7 +1678,7 @@ class TestCollectivitePortantScot:
             scots_opposables.append(scot_opposable)
 
         with django_assert_num_queries(6):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             assert set(collectivites[0].scots_pour_csv) == {
@@ -1691,7 +1691,7 @@ class TestCollectivitePortantScot:
     @pytest.mark.parametrize(
         ("avant", "has_scot_opposable"),
         [
-            (None, False),
+            (timedelta(), False),
             (timedelta(days=2), True),  # 2025-12-13
             (timedelta(days=5), False),  # 2025-12-10
         ],
@@ -1722,9 +1722,7 @@ class TestCollectivitePortantScot:
         )
 
         with django_assert_num_queries(6):
-            collectivites = list(
-                queryset_portant_scot(avant=now - avant if avant else "")
-            )
+            collectivites = list(queryset_portant_scot(now - avant))
         assert collectivites == [collectivite_avec_scot]
 
         if has_scot_opposable:
@@ -1755,7 +1753,7 @@ class TestScotInterdepartemental:
         )
 
         with django_assert_num_queries(6):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             scot = next(collectivites[0].scots())
@@ -1781,7 +1779,7 @@ class TestScotInterdepartemental:
         )
 
         with django_assert_num_queries(6):
-            collectivites = list(queryset_portant_scot())
+            collectivites = list(queryset_portant_scot(timezone.now()))
             assert collectivites == [collectivite_avec_scot]
 
             scot = next(collectivites[0].scots())
@@ -2203,6 +2201,7 @@ class TestAPIScots:
             assert results[0]["pa_id"] == str(procedure.pk)
         else:
             assert results[0]["pc_id"] == str(procedure.pk)
+
 
 @pytest.mark.django_db
 class TestAPIUtils:
