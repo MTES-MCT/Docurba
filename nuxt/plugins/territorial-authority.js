@@ -49,25 +49,21 @@ export async function getTerritorialAuthority (api, code, params) {
 }
 
 export async function listTerritorialAuthorities (api, params) {
-  const apiParams = {}
+  const apiParams = _toApiTerritorialAuthorityParams(params)
   const inseeCodes = []
   const queries = []
   const sirenCodes = []
 
-  if (params.codes) {
-    params.codes.forEach((code) => {
-      (code.length > 5 ? sirenCodes : inseeCodes).push(code)
-    })
+  if (!('codes' in params)) {
+    return _fromApiTerritorialAuthorities(
+      await api.get('/api-internes/collectivites/', apiParams)
+    )
   }
-  for (const [param, apiParam] of [
-    ['includeLowerMembers', 'avec_membres_niveaux_inferieurs'],
-    ['includeMembers', 'avec_membres'],
-    ['includeGroups', 'avec_groupes']
-  ]) {
-    if (params[param]) {
-      apiParams[apiParam] = true
-    }
-  }
+
+  params.codes.forEach((code) => {
+    (code.length > 5 ? sirenCodes : inseeCodes).push(code)
+  })
+
   if (inseeCodes.length) {
     if (inseeCodes.length < 100) {
       queries.push(api.get('/api-internes/collectivites/', {
@@ -99,11 +95,27 @@ export async function listTerritorialAuthorities (api, params) {
     }
   }
 
-  return _parseTerritorialAuthorities((await Promise.all(queries)).flat())
+  return _fromApiTerritorialAuthorities((await Promise.all(queries)).flat())
 }
 
-function _parseTerritorialAuthorities (rawTerritorialAuthorities) {
-  return rawTerritorialAuthorities.map(_parseTerritorialAuthority).sort((a, b) => {
+function _fromApiTerritorialAuthority (apiTerritorialAuthority) {
+  return {
+    code: apiTerritorialAuthority.codeInsee || apiTerritorialAuthority.siren,
+    departmentCode: apiTerritorialAuthority.departementCode,
+    groups: apiTerritorialAuthority.groupes?.map(_fromApiTerritorialAuthority) ?? [],
+    inseeCode: apiTerritorialAuthority.codeInsee,
+    intermunicipalityCode: apiTerritorialAuthority.intercommunaliteCode,
+    lowerMembers: apiTerritorialAuthority.membres_niveaux_inferieurs?.map(_fromApiTerritorialAuthority) ?? [],
+    members: apiTerritorialAuthority.membres?.map(_fromApiTerritorialAuthority) ?? [],
+    name: apiTerritorialAuthority.intitule,
+    regionCode: apiTerritorialAuthority.regionCode,
+    sirenCode: apiTerritorialAuthority.siren,
+    type: apiTerritorialAuthority.type
+  }
+}
+
+function _fromApiTerritorialAuthorities (apiTerritorialAuthorities) {
+  return apiTerritorialAuthorities.map(_fromApiTerritorialAuthority).sort((a, b) => {
     const aCode = Number(a.code)
     const bCode = Number(b.code)
 
@@ -111,18 +123,11 @@ function _parseTerritorialAuthorities (rawTerritorialAuthorities) {
   })
 }
 
-function _parseTerritorialAuthority (rawTerritorialAuthority) {
+function _toApiTerritorialAuthorityParams (params) {
   return {
-    code: rawTerritorialAuthority.codeInsee || rawTerritorialAuthority.siren,
-    departmentCode: rawTerritorialAuthority.departementCode,
-    groups: rawTerritorialAuthority.groupes?.map(_parseTerritorialAuthority) ?? [],
-    inseeCode: rawTerritorialAuthority.codeInsee,
-    intermunicipalityCode: rawTerritorialAuthority.intercommunaliteCode,
-    lowerMembers: rawTerritorialAuthority.membres_niveaux_inferieurs?.map(_parseTerritorialAuthority) ?? [],
-    members: rawTerritorialAuthority.membres?.map(_parseTerritorialAuthority) ?? [],
-    name: rawTerritorialAuthority.intitule,
-    regionCode: rawTerritorialAuthority.regionCode,
-    sirenCode: rawTerritorialAuthority.siren,
-    type: rawTerritorialAuthority.type
+    avec_groupements: params.includeGroups,
+    avec_groupements_niveaux_superieurs: params.includeHigherGroups,
+    avec_membres: params.includeMembers,
+    avec_membres_niveaux_inferieurs: params.includeLowerMembers
   }
 }

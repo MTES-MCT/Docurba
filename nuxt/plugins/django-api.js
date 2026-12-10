@@ -12,28 +12,34 @@ export default ({ $axios, $user }, inject) => {
       : undefined
   }
 
+  async function singleOrList (data, headers) {
+    if (data.results === undefined) {
+      return data
+    }
+
+    const results = [...data.results]
+
+    if (data.num_pages > 1) {
+      let nextUrl = data.next
+
+      while (nextUrl !== null) {
+        const { data: nextData } = await $axios.get(nextUrl, { headers })
+
+        results.push(...nextData.results)
+
+        nextUrl = nextData.next
+      }
+    }
+
+    return results
+  }
+
   inject('djangoApi', {
     async get (path, params) {
-      const { data: responseData } = await djangoAxios.get(path, {
-        headers: getRequestHeaders(),
-        params
-      })
-      if (responseData.results === undefined) {
-        return responseData
-      }
+      const headers = getRequestHeaders()
+      const { data } = await djangoAxios.get(path, { headers, params })
 
-      const results = []
-      results.push(...responseData.results)
-      if (responseData.num_pages > 1) {
-        let nextUrl = responseData.next
-        while (nextUrl !== null) {
-          const { data: response } = await $axios.get(nextUrl)
-          results.push(...response.results)
-          nextUrl = response.next
-        }
-      }
-
-      return results
+      return await singleOrList(data, headers)
     },
     async post (path, params) {
       const { data } = await djangoAxios.post(path, params, {
@@ -43,11 +49,10 @@ export default ({ $axios, $user }, inject) => {
       return data
     },
     async patch (path, params) {
-      const { data } = await djangoAxios.patch(path, params, {
-        headers: getRequestHeaders()
-      })
+      const headers = getRequestHeaders()
+      const { data } = await djangoAxios.patch(path, params, { headers })
 
-      return data
+      return await singleOrList(data, headers)
     },
     async delete (path) {
       const { data } = await djangoAxios.delete(path, {
