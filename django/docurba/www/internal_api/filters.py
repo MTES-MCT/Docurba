@@ -47,7 +47,12 @@ class NoValidationMultipleFilter(filters.MultipleChoiceFilter):
     field_class = NoValidationMultipleField
 
 
-class CollectiviteFilter(DepartementRegionFilterSet):
+class IdFilterSet(filters.FilterSet):
+    id = NoValidationMultipleFilter(field_name="id")
+    fields = ("id",)
+
+
+class CollectiviteFilter(IdFilterSet, DepartementRegionFilterSet):
     type = filters.MultipleChoiceFilter(
         field_name="type", choices=core_enums.TypeCollectivite
     )
@@ -76,6 +81,7 @@ class CollectiviteFilter(DepartementRegionFilterSet):
             "codes_siren",
             "codes_insee",
             "competence",
+            *IdFilterSet.fields,
             *DepartementRegionFilterSet.fields,
         )
 
@@ -105,7 +111,7 @@ class CollectiviteFilter(DepartementRegionFilterSet):
         return queryset.that_can_hold_procedures()
 
 
-class CommuneFilter(DepartementRegionFilterSet):
+class CommuneFilter(IdFilterSet, DepartementRegionFilterSet):
     type = filters.MultipleChoiceFilter(
         field_name="type", choices=core_enums.TypeCollectivite.communes()
     )
@@ -113,7 +119,12 @@ class CommuneFilter(DepartementRegionFilterSet):
 
     class Meta:
         model = core_models.Commune
-        fields = ("type", "code", *DepartementRegionFilterSet.fields)
+        fields = (
+            "type",
+            "code",
+            *IdFilterSet.fields,
+            *DepartementRegionFilterSet.fields,
+        )
 
 
 class EventTypeFilter(filters.FilterSet):

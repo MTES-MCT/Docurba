@@ -30,12 +30,10 @@ class ProcedureSurvey(models.Model):
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     responded_at = models.DateTimeField("répondu le", null=True)
 
-    # Despite its name, it's a SIREN or an INSEE.
-    collectivite_code = models.ForeignKey(
+    collectivite = models.ForeignKey(
         "core.Collectivite",
         models.DO_NOTHING,
         verbose_name="collectivité",
-        to_field="code_insee_unique",
     )
     # A collectivité can belong to multiple departements.
     # Quick fix waiting for the global administrative refactor.
