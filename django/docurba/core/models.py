@@ -673,16 +673,6 @@ class Procedure(models.Model):
 
     @property
     def computed_name(self) -> str:
-        if self.name:
-            if (
-                self.name_complement
-                and not self.name.endswith(
-                    self.name_complement
-                )  # do not display twice the name_complement when the name already includes it (old procedures)
-            ):
-                return f"{self.name} - {self.name_complement}"
-            return self.name
-
         return " ".join(
             part
             for part in [
@@ -708,6 +698,8 @@ class Procedure(models.Model):
         If the procedure is not saved in the database yet, the perimetre can't include delegated towns
         because only active communes can be selected when creating a procedure.
         """
+        if self.custom_zone_name:
+            return self.custom_zone_name
         perimetre_qs = self._perimetre
         if perimetre_qs:
             if len(perimetre_qs) == 1:

@@ -824,60 +824,65 @@ class TestProcedure:
         )
 
     def test_computed_name(self) -> None:
-        expected_name = "Procedure name"
-        procedure = ProcedureFactory(name=expected_name)
-        assert procedure.computed_name == expected_name
 
-        expected_name = "Procedure name - with complement"
         procedure = ProcedureFactory(
-            name="Procedure name", name_complement="with complement"
-        )
-        assert procedure.computed_name == expected_name
-
-        expected_name = "Procedure name with complement"
-        procedure = ProcedureFactory(
-            name=expected_name, name_complement="with complement"
-        )
-        assert procedure.computed_name == expected_name
-
-        # With zone name
-        expected_name = (
-            "Élaboration 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
-        )
-        procedure = ProcedureFactory(
-            name="",
             collectivite_porteuse__for_snapshot=True,
+            type=core_enums.ProcedureType.ABROGATION,
             base_doc_type=core_enums.BaseDocumentType.PLU,
         )
-        assert procedure.computed_name == expected_name
+        assert (
+            procedure.computed_name
+            == "Abrogation 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
 
-        # With zone name and numero
-        expected_name = (
-            "Élaboration 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
-        )
+        # With custom zone name
         procedure = ProcedureFactory(
-            name="",
-            numero="1",
             collectivite_porteuse__for_snapshot=True,
+            type=core_enums.ProcedureType.ABROGATION,
             base_doc_type=core_enums.BaseDocumentType.PLU,
+            custom_zone_name="de la Terre d'Argence",
         )
-        assert procedure.computed_name == expected_name
+        assert procedure.computed_name == "Abrogation 1 PLU de la Terre d'Argence"
 
-        # With zone name, numero and name complement
-        expected_name = "Élaboration 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire - en cours"
+        # With name complement
         procedure = ProcedureFactory(
-            name="",
-            numero="1",
-            name_complement="en cours",
-            collectivite_porteuse__for_snapshot=True,
+            type=core_enums.ProcedureType.ABROGATION,
             base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse__for_snapshot=True,
+            name_complement="complément du nom",
         )
-        assert procedure.computed_name == expected_name
+        assert (
+            procedure.computed_name
+            == "Abrogation 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire - complément du nom"
+        )
+
+        # With numero
+        procedure = ProcedureFactory(
+            type=core_enums.ProcedureType.REVISION,
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse__for_snapshot=True,
+            numero="5",
+        )
+        assert (
+            procedure.computed_name
+            == "Révision 5 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
+
+        # With custom zone name, numero and name complement
+        procedure = ProcedureFactory(
+            type=core_enums.ProcedureType.REVISION,
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse__for_snapshot=True,
+            custom_zone_name="de la Terre d'Argence",
+            numero="5",
+            name_complement="prescrit le 6 janvier 2010",
+        )
+        assert (
+            procedure.computed_name
+            == "Révision 5 PLU de la Terre d'Argence - prescrit le 6 janvier 2010"
+        )
 
         # With a "sectoriel" PLU.
-        expected_name = (
-            "Élaboration 1 PLUiS Syndicat mixte d'équipement de la commune de Beaucaire"
-        )
         communes = CommuneFactory.create_batch(3)
         collectivite_porteuse = CollectiviteFactory(
             nom="Syndicat mixte d'équipement de la commune de Beaucaire",
@@ -885,14 +890,16 @@ class TestProcedure:
             with_members__list=communes,
         )
         procedure = ProcedureFactory(
-            name="",
+            type=core_enums.ProcedureType.ELABORATION,
             collectivite_porteuse=collectivite_porteuse,
             with_perimetre=True,
             with_perimetre__list=communes[:2],
             base_doc_type=core_enums.TypeDocument.PLU,
         )
-        procedure = core_models.Procedure.objects.get(pk=procedure.pk)
-        assert procedure.computed_name == expected_name
+        assert (
+            procedure.computed_name
+            == "Elaboration 1 PLUiS Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
 
     @pytest.mark.django_db
     def test_zone_name(self, django_assert_num_queries: DjangoAssertNumQueries) -> None:

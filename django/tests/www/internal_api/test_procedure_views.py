@@ -245,7 +245,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            name="Révision du PLU d'Aigaliers",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite_with_code_insee,
             with_perimetre=True,
@@ -261,7 +260,6 @@ class TestProcedureList:
         aigremont = core_factories.CommuneFactory(code_insee="30002")
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-444444444444"),
-            name="Révision du PLU d'Aigremont",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=aigremont,
             with_perimetre=True,
@@ -325,7 +323,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            name="Seconde procédure",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
@@ -338,7 +335,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-333333333333"),
-            name="Troisième procédure",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
@@ -517,7 +513,6 @@ class TestProcedureList:
             self._create_collectivite_perimetre_profile()
         )
         core_factories.ProcedureFactory(
-            name="",
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes[:1],
@@ -525,13 +520,11 @@ class TestProcedureList:
             for_snapshot=True,
         )
         core_factories.ProcedureFactory(
-            name="",
             id=uuid.UUID("22222222-7027-4aa5-8d19-222222222222"),
             with_perimetre=True,
             with_perimetre__list=communes,
         )
         core_factories.ProcedureFactory(
-            name="",
             id=uuid.UUID("33333333-7027-4aa5-8d19-333333333333"),
             with_perimetre=True,
             with_perimetre__list=communes,
