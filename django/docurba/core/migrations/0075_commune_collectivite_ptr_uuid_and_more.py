@@ -3,6 +3,7 @@
 from django.db import migrations, models
 
 
+# TODO: coalesce (return "" when none) and remove blank=True on models.
 def commune__fill_collectivite_ptr_uuid(apps, schema_director) -> None:  # noqa: ANN001, ARG001
     Commune = apps.get_model("core", "Commune")
     Collectivite = apps.get_model("core", "Collectivite")
