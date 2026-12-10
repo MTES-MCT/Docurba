@@ -800,44 +800,48 @@ class Procedure(models.Model):
             return self.INITIAL_STATUS
         return core_enums.ProcedureStatusChoices(last_event.event_type.impact)
 
-    def _date(self, event_type: EventCategory) -> datetime | None:
-        self._process_events()
-        event = getattr(self, event_type, None)
-        if not event:
-            return None
-        return event.date_evenement
+    def _date(self, category: core_enums.EventCategory) -> datetime | None:
+        categorized_event_dates = (
+            event.date_evenement
+            for event in self.event_set.all()
+            if event.event_type_id and event.event_type.category == category
+        )
+        return max(
+            categorized_event_dates,
+            default=None,
+        )
 
     @property
     def date_approbation(self) -> datetime | None:
-        return self._date(EventCategory.APPROUVE)
+        return self._date(core_enums.EventCategory.APPROBATION)
 
     @property
     def date_prescription(self) -> datetime | None:
-        return self._date(EventCategory.PRESCRIPTION)
+        return self._date(core_enums.EventCategory.PRESCRIPTION)
 
     @property
     def date_publication_perimetre(self) -> datetime | None:
-        return self._date(EventCategory.PUBLICATION_PERIMETRE)
+        return self._date(core_enums.EventCategory.PUBLICATION_PERIMETRE)
 
     @property
     def date_arret_projet(self) -> datetime | None:
-        return self._date(EventCategory.ARRET_DE_PROJET)
+        return self._date(core_enums.EventCategory.ARRET_DE_PROJET)
 
     @property
     def date_fin_echeance(self) -> datetime | None:
-        return self._date(EventCategory.FIN_ECHEANCE)
+        return self._date(core_enums.EventCategory.FIN_ECHEANCE)
 
     @property
     def date_porter_a_connaissance(self) -> datetime | None:
-        return self._date(EventCategory.PORTER_A_CONNAISSANCE)
+        return self._date(core_enums.EventCategory.PORTER_A_CONNAISSANCE)
 
     @property
     def date_porter_a_connaissance_complementaire(self) -> datetime | None:
-        return self._date(EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE)
+        return self._date(core_enums.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE)
 
     @property
     def date_caractere_executoire(self) -> datetime | None:
-        return self._date(EventCategory.CARACTERE_EXECUTOIRE)
+        return self._date(core_enums.EventCategory.CARACTERE_EXECUTOIRE)
 
     @property
     def is_schema(self) -> bool:
@@ -1221,6 +1225,13 @@ class EventType(models.Model):
     )
     impact = models.CharField(
         blank=True, default="", db_default="", choices=core_enums.ProcedureStatusChoices
+    )
+    category = models.CharField(
+        verbose_name="categorie",
+        blank=True,
+        default="",
+        db_default="",
+        choices=core_enums.EventCategory,
     )
     sudocuh_name = models.CharField(
         verbose_name="nom sudocuh", blank=True, default="", db_default=""

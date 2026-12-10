@@ -7,6 +7,20 @@ class ProjectSharingRoleType(models.TextChoices):
     READ = "read", "Lecture"
 
 
+class EventCategory(models.TextChoices):
+    PRESCRIPTION = "PRESCRIPTION", "Prescription"
+    APPROBATION = "APPROBATION", "Approbation"
+    PUBLICATION_PERIMETRE = "PUBLICATION_PERIMETRE", "Publication périmètre"
+    ARRET_DE_PROJET = "ARRET_DE_PROJET", "Arrêt de projet"
+    FIN_ECHEANCE = "FIN_ECHEANCE", "Fin d'échéance"
+    PORTER_A_CONNAISSANCE = "PORTER_A_CONNAISSANCE", "Porter à connaissance"
+    PORTER_A_CONNAISSANCE_COMPLEMENTAIRE = (
+        "PORTER_A_CONNAISSANCE_COMPLEMENTAIRE",
+        "Porter à connaissance complémentaire",
+    )
+    CARACTERE_EXECUTOIRE = "CARACTERE_EXECUTOIRE", "Caractère exécutoire"
+
+
 class EventScope(models.TextChoices):
     PP = "pp", "Procédure principale"
     PPI = "ppi", "Procédure principale intercommunale"
