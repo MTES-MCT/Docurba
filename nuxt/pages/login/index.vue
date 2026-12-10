@@ -34,7 +34,7 @@
           Vous représentez...
         </div>
       </v-col>
-      <v-col cols="5.5">
+      <div class="du-page-login__options">
         <v-card flat class="border-light fill-height d-flex flex-column">
           <v-card-title>Les territoires</v-card-title>
           <v-card-text>
@@ -46,22 +46,21 @@
             </div>
           </v-card-text>
           <v-card-actions class="mt-auto">
-            <v-spacer />
-            <v-btn color="primary" depressed tile :to="{name:'login-collectivites-signup'}" class="no-text-transform">
-              Créer un compte territoires
-            </v-btn>
-            <v-btn outlined tile color="primary" :to="{name:'login-collectivites-signin'}" class="no-text-transform">
-              Me connecter
-            </v-btn>
+            <div class="du-page-login__btns">
+              <v-btn color="primary" depressed tile :to="{name:'login-collectivites-signup'}" class="no-text-transform">
+                Créer un compte territoires
+              </v-btn>
+              <v-btn outlined tile color="primary" :to="{name:'login-collectivites-signin'}" class="no-text-transform">
+                Me connecter
+              </v-btn>
+            </div>
           </v-card-actions>
         </v-card>
-      </v-col>
-      <v-col cols="1" class="d-flex align-center justify-center">
-        <div class="text-h2">
-          Ou
+        <div class="d-flex align-center justify-center">
+          <div class="text-h2">
+            Ou
+          </div>
         </div>
-      </v-col>
-      <v-col cols="5.5">
         <v-card flat class="border-light">
           <v-card-title>Les services de l’État</v-card-title>
           <v-card-text>
@@ -73,16 +72,65 @@
             </div>
           </v-card-text>
           <v-card-actions>
-            <v-spacer />
-            <v-btn color="primary" tile depressed :to="{name:'login-ddt-signup'}" class="no-text-transform">
-              Créer un compte agent de l’État
-            </v-btn>
-            <v-btn outlined tile color="primary" :to="{name:'login-ddt-signin'}" class="no-text-transform">
-              Me connecter
-            </v-btn>
+            <div class="du-page-login__btns">
+              <v-btn color="primary" tile depressed :to="{name:'login-ddt-signup'}" class="no-text-transform">
+                Créer un compte agent de l’État
+              </v-btn>
+              <v-btn outlined tile color="primary" :to="{name:'login-ddt-signin'}" class="no-text-transform">
+                Me connecter
+              </v-btn>
+            </div>
           </v-card-actions>
         </v-card>
-      </v-col>
+        <div class="d-flex align-center justify-center">
+          <div class="text-h2">
+            Ou
+          </div>
+        </div>
+        <v-card flat class="border-light fill-height d-flex flex-column">
+          <v-card-title>La Région Île-de-France</v-card-title>
+          <v-card-text>
+            <p>
+              Vous êtes un chargé de mission de la Région Île-de-France en charge du suivi des procédures d’élaboration et d’évolution des documents d’urbanisme
+            </p>
+            <div>
+              Après vérification de votre accès, vous pourrez naviguer dans votre espace personnalisé.
+            </div>
+          </v-card-text>
+          <v-card-actions class="mt-auto">
+            <div class="du-page-login__btns">
+              <v-btn
+                class="no-text-transform"
+                color="primary"
+                depressed
+                tile
+                :to="{
+                  name:'login-regions-code_region-inscription',
+                  params: {
+                    code_region: '11'
+                  }
+                }"
+              >
+                Créer un compte Île-de-France
+              </v-btn>
+              <v-btn
+                class="no-text-transform"
+                color="primary"
+                outlined
+                tile
+                :to="{
+                  name:'login-regions-code_region-connexion',
+                  params: {
+                    code_region: '11'
+                  }
+                }"
+              >
+                Me connecter
+              </v-btn>
+            </div>
+          </v-card-actions>
+        </v-card>
+      </div>
     </v-row>
   </v-container>
 </template>
@@ -101,3 +149,25 @@ export default {
   }
 }
 </script>
+
+<style>
+.du-page-login__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: end;
+  width: 100%;
+}
+.du-page-login__options {
+  display: grid;
+  gap: 24px;
+  padding: 12px;
+}
+
+@media (min-width: 1264px) {
+  .du-page-login__options {
+    grid-auto-flow: column;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+  }
+}
+</style>
