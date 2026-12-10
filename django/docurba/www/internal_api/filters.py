@@ -143,6 +143,9 @@ class ProcedureFilter(filters.FilterSet):
     collectivites_porteuses = NoValidationMultipleFilter(
         label="collectivités porteuses", method="_collectivites_porteuses"
     )
+    departement = filters.Filter(
+        label="procédures applicables sur ce département", method="_departement"
+    )
     status = filters.MultipleChoiceFilter(
         label="Statut selon Nuxt",
         field_name="status",
@@ -239,6 +242,11 @@ class ProcedureFilter(filters.FilterSet):
             ).values_list("pk", flat=True)
         )
         return queryset.filter(Q(perimetre__id__in=ids))
+
+    def _departement(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
+        if value is None:
+            return queryset
+        return queryset.filter(perimetre__departement__code_insee=value)
 
     def _is_parent(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
         if value is None:

@@ -463,6 +463,70 @@ class TestProcedureList:
         assert response.json()["count"] == 1
         assert response.json()["results"][0]["id"] == str(delegated_town_procedure.pk)
 
+    def test_filter_departement(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        _, communes, logged_in_profile = self._create_collectivite_perimetre_profile()
+        commune_departement_30 = communes[0]
+        commune_departement_13 = core_factories.CommuneFactory(
+            departement__code_insee="13"
+        )
+        commune_departement_84 = core_factories.CommuneFactory(
+            departement__code_insee="84"
+        )
+
+        # out of scope procedure
+        core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune_departement_84],
+        )
+
+        # procedure is in the departement
+        core_factories.ProcedureFactory(
+            with_perimetre=True, with_perimetre__list=[commune_departement_30]
+        )
+        interdepartemental_procedure = core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[commune_departement_30, commune_departement_13],
+        )
+        # Only one
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'departement': '13'}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(
+            interdepartemental_procedure.pk
+        )
+
+        # interdepartemental
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'departement': '30'}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+
+        # Out of user jurisdiction
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode({'departement': '84'}, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 0
+
     def test_filter_collectivite_ids(
         self,
         api_client_with_auth: SupabaseApiTestClient,
