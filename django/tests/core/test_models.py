@@ -133,33 +133,20 @@ class TestMaterializedViewFlatMembership:
 
 @pytest.mark.django_db
 class TestProcedureQuerySet:
-    def test_with_concatenated_topics_as_string(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        topics = core_models.Topic.objects.filter(name__in=["zan", "forest_fire"])
+    def test_exclude_archived(self) -> None:
         procedure = ProcedureFactory()
-        procedure.topics.add(*topics)
-        with django_assert_num_queries(1):
-            procedure = (
-                core_models.Procedure.objects.with_concatenated_topics_as_string().get(
-                    pk=procedure.pk
-                )
-            )
-        assert hasattr(procedure, "concatenated_topics_as_string")
-        assert procedure.concatenated_topics_as_string == "Feu de forêt,Trajectoire ZAN"
+        ProcedureFactory(doublon_cache_de=procedure)
+        ProcedureFactory(soft_delete=True)
+        procedures = core_models.Procedure.objects.exclude_archived()
+        assert len(procedures) == 1
+        assert procedures[0] == procedure
 
-    def test_with_events_archived(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
+    def test_filter_principale(self) -> None:
         procedure = ProcedureFactory()
-        event_not_archived = EventFactory(procedure=procedure)
-        EventFactory(procedure=procedure, archived=True)
-
-        with django_assert_num_queries(2):
-            procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
-
-        assert len(procedure.events_prefetched) == 1
-        assert procedure.events_prefetched[0].id == event_not_archived.id
+        ProcedureFactory(parente=procedure)
+        procedures = core_models.Procedure.objects.filter_principale()
+        assert len(procedures) == 1
+        assert procedures[0] == procedure
 
     def test_most_recently_shared_to_profile_email(self) -> None:
         guest = ProfileFactory()
@@ -418,337 +405,6 @@ class TestCollectivite:
         assert collectivite_without_jurisdiction_with_tax_system in results
         assert collectivite_with_jurisdiction_plan in results
         assert collectivite_with_jurisdiction_schema in results
-
-
-class TestCollectivitePortantScot:
-    @pytest.mark.django_db
-    @freeze_time("2024-12-01")
-    def test_retourne_que_collectivite_avec_scot(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-
-        scot_en_cours = ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_scot,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-        )
-        scot_en_cours.event_set.create(
-            type="Délibération de l'établissement public qui prescrit",
-            date_evenement=timezone.now(),
-        )
-
-        _collectivite_sans_procedure = CollectiviteFactory()
-
-        collectivite_avec_plan = CollectiviteFactory()
-
-        ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_plan,
-            base_doc_type=core_enums.BaseDocumentType.PLU,
-        )
-
-        with django_assert_num_queries(4):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert collectivites[0].scots_pour_csv == [(None, scot_en_cours)]
-
-    @pytest.mark.django_db
-    def test_ignore_procedures_archivees(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        collectivite = CollectiviteFactory()
-
-        scot_supprime = ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            soft_delete=True,
-        )
-
-        _scot_doublon = ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            doublon_cache_de=scot_supprime,
-        )
-
-        with django_assert_num_queries(1):
-            assert list(core_models.Collectivite.objects.portant_scot()) == []
-
-    @pytest.mark.django_db
-    def test_ignore_procedures_secondaires(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        collectivite = CollectiviteFactory()
-        ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            with_parente=True,
-            archived=False,
-        )
-
-        with django_assert_num_queries(1):
-            assert list(core_models.Collectivite.objects.portant_scot()) == []
-
-    @pytest.mark.django_db
-    @freeze_time("2024-02-02")
-    def test_retourne_collectivites_distinctes(
-        self,
-        django_assert_num_queries: DjangoAssertNumQueries,
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-        commune = CommuneFactory()
-
-        scots_opposables = []
-        now = timezone.now()
-        for date_string in (now - timedelta(days=1), now):
-            scot_opposable = ProcedureFactory(
-                collectivite_porteuse=collectivite_avec_scot,
-                base_doc_type=core_enums.BaseDocumentType.SCOT,
-                with_perimetre=True,
-                with_perimetre__list=[commune],
-            )
-            scot_opposable.event_set.create(
-                type="Délibération d'approbation", date_evenement=date_string
-            )
-            scots_opposables.append(scot_opposable)
-
-        with django_assert_num_queries(6):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert collectivites[0].scots_pour_csv == [(scots_opposables[1], None)]
-
-    @pytest.mark.django_db
-    @freeze_time("2024-12-01")
-    def test_fonctionne_et_log_erreur_quand_plusieurs_scots_en_cours(
-        self,
-        django_assert_num_queries: DjangoAssertNumQueries,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-
-        scots_en_cours = []
-        for _ in range(2):
-            scot_en_cours = ProcedureFactory(
-                collectivite_porteuse=collectivite_avec_scot,
-                base_doc_type=core_enums.BaseDocumentType.SCOT,
-            )
-            scot_en_cours.event_set.create(
-                type="Délibération de l'établissement public qui prescrit",
-                date_evenement=timezone.now(),
-            )
-            scots_en_cours.append(scot_en_cours)
-
-        with django_assert_num_queries(4):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert len(collectivites[0].scots_pour_csv) == 1
-            actual_opposable, actual_en_cours = collectivites[0].scots_pour_csv[0]
-            assert actual_opposable is None
-            assert actual_en_cours
-
-            assert (
-                f"Plusieurs SCoT en cours pour la collectivité {collectivite_avec_scot.code_insee}"
-                in caplog.messages
-            )
-
-    @pytest.mark.django_db
-    @freeze_time("2024-01-01")
-    def test_retourne_scot_opposables_des_qu_une_commune_considere_opposable(
-        self, django_assert_num_queries: DjangoAssertNumQueries
-    ) -> None:
-        collectivite = CollectiviteFactory()
-        commune_a = CommuneFactory()
-        commune_b = CommuneFactory()
-
-        scot_opposable_a = ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            type="A",
-            with_perimetre=True,
-            with_perimetre__list=[commune_a],
-        )
-        now = timezone.now()
-        scot_opposable_a.event_set.create(
-            type="Délibération d'approbation",
-            date_evenement=now,  # 2024-01-01
-        )
-
-        scot_precedent_a = ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            type="B",
-            with_perimetre=True,
-            with_perimetre__list=[commune_a],
-        )
-        scot_precedent_a.event_set.create(
-            type="Délibération d'approbation",
-            date_evenement=now - timedelta(days=25 * 365),  # 1999-01-01
-        )
-
-        scot_opposable_a_et_b = ProcedureFactory(
-            collectivite_porteuse=collectivite,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            type="C",
-            with_perimetre=True,
-            with_perimetre__list=[commune_a, commune_b],
-        )
-        scot_opposable_a_et_b.event_set.create(
-            type="Délibération d'approbation",
-            date_evenement=now - timedelta(days=365),  # 2023-01-01
-        )
-
-        with django_assert_num_queries(6):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite]
-
-            assert set(collectivites[0].scots_pour_csv) == {
-                (scot_opposable_a, None),
-                (scot_opposable_a_et_b, None),
-            }
-
-    @pytest.mark.django_db
-    @freeze_time("2024-12-01")
-    def test_retourne_le_meme_scot_en_cours_pour_chaque_opposable(
-        self,
-        django_assert_num_queries: DjangoAssertNumQueries,
-    ) -> None:
-        now = timezone.now()
-        collectivite_avec_scot = CollectiviteFactory()
-        commune_a = CommuneFactory()
-        commune_b = CommuneFactory()
-
-        scot_en_cours = ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_scot,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-        )
-        scot_en_cours.event_set.create(
-            type="Délibération de l'établissement public qui prescrit",
-            date_evenement=now,
-        )
-
-        scots_opposables = []
-        for commune in [commune_a, commune_b]:
-            scot_opposable = ProcedureFactory(
-                collectivite_porteuse=collectivite_avec_scot,
-                base_doc_type=core_enums.BaseDocumentType.SCOT,
-                with_perimetre=True,
-                with_perimetre__list=[commune],
-            )
-            scot_opposable.event_set.create(
-                type="Délibération d'approbation", date_evenement=now
-            )
-            scots_opposables.append(scot_opposable)
-
-        with django_assert_num_queries(6):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert set(collectivites[0].scots_pour_csv) == {
-                (scots_opposables[0], scot_en_cours),
-                (scots_opposables[1], scot_en_cours),
-            }
-
-    @pytest.mark.django_db
-    @freeze_time("2025-12-15")
-    @pytest.mark.parametrize(
-        ("avant", "has_scot_opposable"),
-        [
-            (None, False),
-            (timedelta(days=2), True),  # 2025-12-13
-            (timedelta(days=5), False),  # 2025-12-10
-        ],
-    )
-    def test_scot_caduc_est_opposable_si_interroge_avant_fin_d_echeance(
-        self,
-        avant: timedelta | None,
-        has_scot_opposable: bool,
-        django_assert_num_queries: DjangoAssertNumQueries,
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-        commune = CommuneFactory()
-
-        now = timezone.now()
-        scot_opposable = ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_scot,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            with_perimetre=True,
-            with_perimetre__list=[commune],
-        )
-        scot_opposable.event_set.create(
-            type="Délibération d'approbation",
-            date_evenement=now - timedelta(days=4),  # 2025-12-11
-        )
-        scot_opposable.event_set.create(
-            type="Fin d'échéance",
-            date_evenement=now - timedelta(days=1),  # 2025-12-14
-        )
-
-        with django_assert_num_queries(6):
-            collectivites = list(
-                core_models.Collectivite.objects.portant_scot(
-                    avant=now - avant if avant else ""
-                )
-            )
-        assert collectivites == [collectivite_avec_scot]
-
-        if has_scot_opposable:
-            assert collectivites[0].scots_pour_csv == [(scot_opposable, None)]
-        else:
-            assert collectivites[0].scots_pour_csv == []
-
-
-@freeze_time("2024-12-01")
-class TestScotInterdepartemental:
-    @pytest.mark.django_db
-    def test_un_departement(
-        self,
-        django_assert_num_queries: DjangoAssertNumQueries,
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-        commune_a = CommuneFactory()
-        commune_b = CommuneFactory(departement=commune_a.departement)
-
-        scot_en_cours = ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_scot,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            with_perimetre=True,
-            with_perimetre__list=[commune_a, commune_b],
-        )
-        scot_en_cours.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
-        )
-
-        with django_assert_num_queries(6):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert not collectivites[0].scots[0].is_interdepartemental
-
-    @pytest.mark.django_db
-    def test_plusieurs_departements(
-        self,
-        django_assert_num_queries: DjangoAssertNumQueries,
-    ) -> None:
-        collectivite_avec_scot = CollectiviteFactory()
-        commune_a = CommuneFactory(departement__code_insee="13")
-        commune_b = CommuneFactory(departement__code_insee="84")
-
-        scot_en_cours = ProcedureFactory(
-            collectivite_porteuse=collectivite_avec_scot,
-            base_doc_type=core_enums.BaseDocumentType.SCOT,
-            with_perimetre=True,
-            with_perimetre__list=[commune_a, commune_b],
-        )
-        scot_en_cours.event_set.create(
-            type="Prescription", date_evenement=timezone.now()
-        )
-
-        with django_assert_num_queries(6):
-            collectivites = list(core_models.Collectivite.objects.portant_scot())
-            assert collectivites == [collectivite_avec_scot]
-
-            assert collectivites[0].scots[0].is_interdepartemental
 
 
 @pytest.mark.django_db
@@ -1191,7 +847,7 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure = core_models.Procedure.objects.with_events().first()
+            procedure = core_models.Procedure.objects.first()
 
             assert procedure.date_approbation is None
             assert procedure.date_prescription is None
@@ -1231,7 +887,11 @@ class TestProcedureDates:
             procedure.event_set.create(type=event_type, date_evenement=dates)
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
+            )
 
             assert getattr(procedure_with_events, date_attribute) == now
 
@@ -1263,7 +923,9 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().first()
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).first()
 
             assert getattr(procedure_with_events, date_attribute) is None
 
@@ -1298,23 +960,33 @@ class TestProcedureDates:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events(
-                avant=date_fin_echeance - timedelta(days=2)
-            ).first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot(
+                    date_fin_echeance - timedelta(days=2)
+                )
+                .prefetch_related("event_set")
+                .first()
+            )
             assert getattr(procedure_with_events, date_attribute) is None
             assert procedure_with_events.date_fin_echeance == date_fin_echeance
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events(
-                avant=date_fin_echeance - timedelta(days=1)
-            ).first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot(
+                    date_fin_echeance - timedelta(days=1)
+                )
+                .prefetch_related("event_set")
+                .first()
+            )
             assert getattr(procedure_with_events, date_attribute) is None
             assert procedure_with_events.date_fin_echeance == date_fin_echeance
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events(
-                avant=date_fin_echeance
-            ).first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot(date_fin_echeance)
+                .prefetch_related("event_set")
+                .first()
+            )
             assert getattr(procedure_with_events, date_attribute) == date_fin_echeance
             assert procedure_with_events.date_fin_echeance == date_fin_echeance
 
@@ -1622,7 +1294,7 @@ class TestProcedureDelaiApprobation:
                 type="Prescription", date_evenement=date_prescription
             )
 
-        procedure_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot().get(
             id=procedure.id
         )
         assert procedure_with_events.delai_d_approbation is None
@@ -1642,7 +1314,7 @@ class TestProcedureDelaiApprobation:
             type="Délibération d'approbation", date_evenement=now
         )
 
-        procedure_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot().get(
             id=procedure.id
         )
         assert procedure_with_events.delai_d_approbation == 31
@@ -1668,11 +1340,11 @@ class TestProcedureSort:
             date_evenement=timezone.now() - timedelta(days=365),
         )
 
-        procedure_recent_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_recente.id
+        procedure_recent_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
-        procedure_vieille_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_vieille.id
+        procedure_vieille_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1694,11 +1366,11 @@ class TestProcedureSort:
             type="Prescription", date_evenement=timezone.now() - timedelta(days=365)
         )
 
-        procedure_recent_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_recente.id
+        procedure_recent_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
-        procedure_vieille_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_vieille.id
+        procedure_vieille_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1727,11 +1399,11 @@ class TestProcedureSort:
             type="Délibération d'approbation", date_evenement=now - timedelta(days=364)
         )
 
-        procedure_recent_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_recente.id
+        procedure_recent_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_recente.id)
         )
-        procedure_vieille_with_events = core_models.Procedure.objects.with_events().get(
-            id=procedure_vieille.id
+        procedure_vieille_with_events = (
+            core_models.Procedure.objects.with_date_pivot().get(id=procedure_vieille.id)
         )
         assert procedure_vieille_with_events < procedure_recent_with_events
 
@@ -1748,10 +1420,10 @@ class TestProcedureSort:
             base_doc_type=core_enums.BaseDocumentType.PLU, collectivite_porteuse=commune
         )
 
-        procedure_recent_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_recent_with_events = core_models.Procedure.objects.get(
             id=procedure_recente.id
         )
-        procedure_vieille_with_events = core_models.Procedure.objects.with_events().get(
+        procedure_vieille_with_events = core_models.Procedure.objects.get(
             id=procedure_vieille.id
         )
 
@@ -1775,8 +1447,10 @@ class TestProcedureStatut:
 
         assert event.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -1800,8 +1474,10 @@ class TestProcedureStatut:
             assert event.category == core_models.EventCategory.APPROUVE
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.statut == core_models.EventCategory.CADUC
@@ -1837,8 +1513,8 @@ class TestProcedureStatut:
         procedure.event_set.create(
             type="Fin d'échéance", date_evenement=now + timedelta(days=6 * 365)
         )
-        procedure_with_events = core_models.Procedure.objects.with_events(
-            avant=now + annee_limite
+        procedure_with_events = core_models.Procedure.objects.with_date_pivot(
+            now + annee_limite
         ).get(id=procedure.id)
 
         assert procedure_with_events.statut == statut
@@ -1876,9 +1552,11 @@ class TestProcedureStatut:
         assert event_prescription.category == core_models.EventCategory.PRESCRIPTION
         assert event_approbation.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events(
-                avant=now - jour_limite
-            ).get(id=procedure.id)
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot(now - jour_limite)
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
+            )
 
             assert procedure_with_events.statut == statut
 
@@ -1910,8 +1588,10 @@ class TestProcedureStatut:
 
         assert event_approbation.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.statut == statut
@@ -1926,9 +1606,9 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1948,8 +1628,10 @@ class TestProcedureStatut:
 
         assert event.category == core_models.EventCategory.ANNULE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -1972,9 +1654,9 @@ class TestProcedureStatut:
 
         assert event.category is None
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -1994,9 +1676,9 @@ class TestProcedureStatut:
 
         assert event.category is None
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -2017,9 +1699,9 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure_secondaire.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure_secondaire.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -2055,7 +1737,11 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
+            )
 
             assert procedure_with_events.dernier_event_impactant == approbation
             assert procedure_with_events.statut == core_models.EventCategory.APPROUVE
@@ -2087,7 +1773,11 @@ class TestProcedureStatut:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().first()
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .first()
+            )
 
             assert procedure_with_events.dernier_event_impactant == abandon
             assert procedure_with_events.statut == core_models.EventCategory.ABANDON
@@ -2104,9 +1794,9 @@ class TestProcedureStatut:
 
         assert event.category == core_models.EventCategory.APPROUVE
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
-            )
+            procedure_with_events = core_models.Procedure.objects.prefetch_related(
+                "event_set"
+            ).get(id=procedure.id)
 
             assert not procedure_with_events.dernier_event_impactant
             assert not procedure_with_events.statut
@@ -2117,15 +1807,12 @@ class TestProcedureComputeStatus:
     def test_secondary_returns_none(self) -> None:
         procedure = ProcedureFactory(with_parente=True)
 
-        assert procedure.compute_status(date_pivot=timezone.now()) is None
+        assert procedure.compute_status() is None
 
     def test_without_event_returns_en_projet(self) -> None:
         procedure = ProcedureFactory()
 
-        assert (
-            procedure.compute_status(date_pivot=timezone.now())
-            == core_enums.ProcedureStatusChoices.EN_PROJET
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.EN_PROJET
 
     def test_status_from_most_recent_impactful_event(self) -> None:
         now = timezone.now()
@@ -2141,14 +1828,11 @@ class TestProcedureComputeStatus:
             date_evenement=now,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=now)
-            == core_enums.ProcedureStatusChoices.OPPOSABLE
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.OPPOSABLE
 
     def test_event_after_pivot_ignored(self) -> None:
         now = timezone.now()
-        procedure = ProcedureFactory()
+        procedure = ProcedureFactory(date_pivot=now - timedelta(days=30))
         EventFactory(
             procedure=procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
@@ -2160,10 +1844,7 @@ class TestProcedureComputeStatus:
             date_evenement=now,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=now - timedelta(days=30))
-            == core_enums.ProcedureStatusChoices.ABANDON
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ABANDON
 
     def test_archived_event_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -2177,10 +1858,7 @@ class TestProcedureComputeStatus:
             event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=timezone.now())
-            == core_enums.ProcedureStatusChoices.ANNULE
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_invalid_event_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -2194,10 +1872,7 @@ class TestProcedureComputeStatus:
             event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=timezone.now())
-            == core_enums.ProcedureStatusChoices.ANNULE
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_event_without_type_or_type_not_impactful_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -2216,10 +1891,7 @@ class TestProcedureComputeStatus:
             event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=timezone.now())
-            == core_enums.ProcedureStatusChoices.ANNULE
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_event_without_date_ignored(self) -> None:
         now = timezone.now()
@@ -2236,10 +1908,7 @@ class TestProcedureComputeStatus:
             date_evenement=now,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=now)
-            == core_enums.ProcedureStatusChoices.ANNULE
-        )
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_without_impactful_event_returns_en_cours(self) -> None:
         procedure = ProcedureFactory()
@@ -2248,10 +1917,179 @@ class TestProcedureComputeStatus:
             event_type=None,
         )
 
-        assert (
-            procedure.compute_status(date_pivot=timezone.now())
-            == core_enums.ProcedureStatusChoices.EN_PROJET
+        assert procedure.compute_status() == core_enums.ProcedureStatusChoices.EN_PROJET
+
+
+@pytest.mark.django_db
+class TestProcedureTemporalInfos:
+    def test_date_pivot_init_explicit(self) -> None:
+        now = timezone.now()
+        p = core_models.Procedure(date_pivot=now + timedelta(days=2))
+        assert p.date_pivot == now + timedelta(days=2)
+
+    def test_date_pivot_property(self) -> None:
+        now = timezone.now()
+        p = core_models.Procedure(date_pivot=now)
+        p.date_pivot += timedelta(days=3)
+        assert p.date_pivot == now + timedelta(days=3)
+
+    def test_date_pivot_property_raises_if_none(self) -> None:
+        p = core_models.Procedure()
+        with pytest.raises(ValueError):  # noqa: PT011
+            _ = p.date_pivot
+
+    def test_date_pivot_is_not_persisted(self) -> None:
+        now = timezone.now()
+        p = ProcedureFactory(date_pivot=now - timedelta(days=3))
+        assert p.date_pivot == now - timedelta(days=3)
+        p = core_models.Procedure.objects.get(pk=p.pk)
+        with pytest.raises(ValueError):  # noqa: PT011
+            _ = p.date_pivot
+
+    def test_with_date_pivot(self) -> None:
+        now = timezone.now()
+        ProcedureFactory.create_batch(3)
+
+        procedures = core_models.Procedure.objects.with_date_pivot()
+        assert all(
+            p.date_pivot == core_models.get_default_date_pivot() for p in procedures
         )
+
+        procedures = core_models.Procedure.objects.with_date_pivot(
+            now - timedelta(days=3)
+        )
+        assert all(p.date_pivot == now - timedelta(days=3) for p in procedures)
+
+    def test_set_date_pivot_overrides_with_date_pivot(self) -> None:
+        now = timezone.now()
+        ProcedureFactory()
+
+        p = core_models.Procedure.objects.with_date_pivot(now - timedelta(days=3)).get()
+
+        assert p.date_pivot == now - timedelta(days=3)
+
+        p.date_pivot += timedelta(days=5)
+        assert p.date_pivot == now + timedelta(days=2)
+
+    def test_last_event(self) -> None:
+        now = timezone.now()
+        p = ProcedureFactory()
+
+        middle_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=2),
+        )
+
+        last_event = EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2),
+        )
+
+        first_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=5),
+        )
+
+        assert p.last_event() == middle_event
+
+        p.date_pivot = now + timedelta(days=2)
+        assert p.last_event() == last_event
+
+        p.date_pivot = now - timedelta(days=2)
+        assert p.last_event() == middle_event
+
+        p.date_pivot = now - timedelta(days=5)
+        assert p.last_event() == first_event
+
+        p.date_pivot = now - timedelta(days=6)
+        assert p.last_event() is None
+
+    def test_last_impactful_event(self) -> None:
+        now = timezone.now()
+        p = ProcedureFactory()
+
+        middle_impactful_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=2),
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+        )
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=1),
+        )
+
+        last_impactful_event = EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2),
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+        )
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2, hours=1),
+        )
+
+        first_impactful_event = EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=5),
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+        )
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=5, hours=1),
+        )
+
+        assert p.last_impactful_event() == middle_impactful_event
+
+        p.date_pivot = now + timedelta(days=2)
+        assert p.last_impactful_event() == last_impactful_event
+
+        p.date_pivot = now - timedelta(days=2)
+        assert p.last_impactful_event() == middle_impactful_event
+
+        p.date_pivot = now - timedelta(days=5)
+        assert p.last_impactful_event() == first_impactful_event
+
+        p.date_pivot = now - timedelta(days=6)
+        assert p.last_impactful_event() is None
+
+    def test_compute_status(self) -> None:
+        now = timezone.now()
+        p = ProcedureFactory()
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=2),
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+        )
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now + timedelta(days=2),
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+        )
+
+        EventFactory(
+            procedure=p,
+            date_evenement=now - timedelta(days=5),
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+        )
+
+        assert p.compute_status() == core_enums.ProcedureStatusChoices.APPROUVE
+
+        p.date_pivot = now + timedelta(days=2)
+        assert p.compute_status() == core_enums.ProcedureStatusChoices.OPPOSABLE
+
+        p.date_pivot = now - timedelta(days=2)
+        assert p.compute_status() == core_enums.ProcedureStatusChoices.APPROUVE
+
+        p.date_pivot = now - timedelta(days=5)
+        assert p.compute_status() == core_enums.ProcedureStatusChoices.EN_COURS
+
+        p.date_pivot = now - timedelta(days=6)
+        assert p.compute_status() == core_enums.ProcedureStatusChoices.EN_PROJET
 
 
 class TestProcedureEnCours:
@@ -2286,8 +2124,10 @@ class TestProcedureEnCours:
 
         assert event.category == event_category
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -2311,8 +2151,10 @@ class TestProcedureEnCours:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -2336,8 +2178,10 @@ class TestProcedureEnCours:
         )
 
         with django_assert_num_queries(2):
-            procedure_with_events = core_models.Procedure.objects.with_events().get(
-                id=procedure.id
+            procedure_with_events = (
+                core_models.Procedure.objects.with_date_pivot()
+                .prefetch_related("event_set")
+                .get(id=procedure.id)
             )
 
             assert procedure_with_events.dernier_event_impactant == event
@@ -2632,7 +2476,7 @@ class TestEventUpdate:
             with_event__category=core_models.EventCategory.PUBLICATION_PERIMETRE,
             base_doc_type=core_enums.BaseDocumentType.CC,
         )
-        procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
+        procedure = core_models.Procedure.objects.get(pk=procedure.pk)
         procedure.status = procedure.statut
         assert procedure.status == core_models.EventCategory.PUBLICATION_PERIMETRE
 
@@ -2650,7 +2494,7 @@ class TestEventUpdate:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-        procedure = core_models.Procedure.objects.with_events().get(pk=procedure.pk)
+        procedure = core_models.Procedure.objects.get(pk=procedure.pk)
         procedure.status = procedure.statut
         assert not procedure.perimetre_through.first().opposable
 
@@ -2877,9 +2721,9 @@ class TestCommuneProceduresPrincipales:
         )
         procedure_principale = procedure_secondaire.parente
 
-        with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
-            assert commune.procedures_principales == [procedure_principale]
+        with django_assert_num_queries(2):
+            commune = core_models.Commune.objects.get()
+            assert list(commune.procedures_principales()) == [procedure_principale]
 
     @pytest.mark.django_db
     def test_exclut_archivees(
@@ -2905,14 +2749,14 @@ class TestCommuneProceduresPrincipales:
         )
         procedure_reelle = procedure_doublon.doublon_cache_de
 
-        with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
-            assert commune.procedures_principales == [procedure_reelle]
+        with django_assert_num_queries(2):
+            commune = core_models.Commune.objects.get()
+            assert list(commune.procedures_principales()) == [procedure_reelle]
 
 
 @pytest.mark.django_db
 class TestCommuneProcedureGetOpposablesForCommune:
-    def test_unique_opposable_procedure_is_returned(self) -> None:
+    def test_get_opposables_for_commune_fail_if_date_pivot_not_set(self) -> None:
         commune = CommuneFactory()
         procedure = ProcedureFactory(
             collectivite_porteuse=commune,
@@ -2924,9 +2768,30 @@ class TestCommuneProcedureGetOpposablesForCommune:
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
 
-        assert core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
-        ) == [procedure.perimetre_through.get()]
+        with pytest.raises(ValueError):  # noqa: PT011
+            _ = core_models.CommuneProcedure.get_opposables_for_commune(commune)
+
+    def test_unique_opposable_procedure_is_returned(self) -> None:
+        commune = CommuneFactory()
+        procedure = ProcedureFactory(
+            collectivite_porteuse=commune,
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+        )
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == [
+            procedure.perimetre_through.get()
+        ]
 
     def test_procedures_without_opposable_event_are_not_returned(self) -> None:
         commune = CommuneFactory()
@@ -2944,13 +2809,15 @@ class TestCommuneProcedureGetOpposablesForCommune:
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
-
-        assert (
-            core_models.CommuneProcedure.get_opposables_for_commune(
-                commune, date_pivot=timezone.now()
-            )
-            == []
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
         )
+
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == []
 
     def test_most_recent_opposable_event_wins(self) -> None:
         now = timezone.now()
@@ -2976,9 +2843,17 @@ class TestCommuneProcedureGetOpposablesForCommune:
             date_evenement=now,
         )
 
-        assert core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
-        ) == [procedure_after.perimetre_through.get()]
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
+
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == [
+            procedure_after.perimetre_through.get()
+        ]
 
     def test_plan_and_schema_are_independent(self) -> None:
         commune = CommuneFactory()
@@ -3002,12 +2877,17 @@ class TestCommuneProcedureGetOpposablesForCommune:
             procedure=plu,
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
 
         # The SCOT event is more recent, but plans and schemas don't compete:
         # each category keeps its own opposable procedure.
-        opposables = core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
-        )
+        opposables = core_models.CommuneProcedure.get_opposables_for_commune(commune)
         assert len(opposables) == 2
         assert scot.perimetre_through.get() in opposables
         assert plu.perimetre_through.get() in opposables
@@ -3031,11 +2911,16 @@ class TestCommuneProcedureGetOpposablesForCommune:
             procedure=parent_procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
 
         # The secondary procedure is not a candidate, whatever its events.
-        opposables = core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
-        )
+        opposables = core_models.CommuneProcedure.get_opposables_for_commune(commune)
         assert child_procedure.perimetre_through.get() not in opposables
         assert parent_procedure.perimetre_through.get() in opposables
 
@@ -3061,9 +2946,15 @@ class TestCommuneProcedureGetOpposablesForCommune:
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
 
-        opposables = core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
         )
+
+        opposables = core_models.CommuneProcedure.get_opposables_for_commune(commune)
         assert deleted_procedure.perimetre_through.get() not in opposables
         assert procedure.perimetre_through.get() in opposables
 
@@ -3096,11 +2987,17 @@ class TestCommuneProcedureGetOpposablesForCommune:
             date_evenement=now - timedelta(days=30),
         )
 
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
+
         # The last impactful event of the cancelled procedure is not opposable,
         # so it is no longer a candidate.
-        opposables = core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=timezone.now()
-        )
+        opposables = core_models.CommuneProcedure.get_opposables_for_commune(commune)
         assert canceled_procedure.perimetre_through.get() not in opposables
         assert opposable_procedure.perimetre_through.get() in opposables
 
@@ -3117,12 +3014,7 @@ class TestCommuneProcedureGetOpposablesForCommune:
             archived=True,
         )
 
-        assert (
-            core_models.CommuneProcedure.get_opposables_for_commune(
-                commune, date_pivot=timezone.now()
-            )
-            == []
-        )
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == []
 
     def test_invalid_event_is_ignored(self) -> None:
         commune = CommuneFactory()
@@ -3137,12 +3029,7 @@ class TestCommuneProcedureGetOpposablesForCommune:
             is_valid=False,
         )
 
-        assert (
-            core_models.CommuneProcedure.get_opposables_for_commune(
-                commune, date_pivot=timezone.now()
-            )
-            == []
-        )
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == []
 
     def test_event_without_date_is_ignored(self) -> None:
         commune = CommuneFactory()
@@ -3157,15 +3044,9 @@ class TestCommuneProcedureGetOpposablesForCommune:
             date_evenement=None,
         )
 
-        assert (
-            core_models.CommuneProcedure.get_opposables_for_commune(
-                commune, date_pivot=timezone.now()
-            )
-            == []
-        )
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == []
 
     def test_only_the_given_commune_is_considered(self) -> None:
-        now = timezone.now()
         commune = CommuneFactory()
         other_commune = CommuneFactory()
         procedure = ProcedureFactory(
@@ -3188,11 +3069,19 @@ class TestCommuneProcedureGetOpposablesForCommune:
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
 
+        models.prefetch_related_objects(
+            [commune, other_commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        )
+
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == [
+            procedure.perimetre_through.get()
+        ]
         assert core_models.CommuneProcedure.get_opposables_for_commune(
-            commune, date_pivot=now
-        ) == [procedure.perimetre_through.get()]
-        assert core_models.CommuneProcedure.get_opposables_for_commune(
-            other_commune, date_pivot=now
+            other_commune
         ) == [other_procedure.perimetre_through.get()]
 
     def test_opposable_event_after_date_pivot_is_ignored(self) -> None:
@@ -3209,12 +3098,15 @@ class TestCommuneProcedureGetOpposablesForCommune:
             date_evenement=now + timedelta(days=365),
         )
 
-        assert (
-            core_models.CommuneProcedure.get_opposables_for_commune(
-                commune, date_pivot=now
-            )
-            == []
+        models.prefetch_related_objects(
+            [commune],
+            models.Prefetch(
+                "procedures_through__procedure",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
         )
+
+        assert core_models.CommuneProcedure.get_opposables_for_commune(commune) == []
 
 
 class TestCommunePlanEnCours:
@@ -3255,7 +3147,13 @@ class TestCommunePlanEnCours:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_en_cours == [
                 procedure_en_cours,
                 procedure_saisie_apres,
@@ -3288,7 +3186,13 @@ class TestCommunePlanEnCours:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_en_cours == [procedure_en_cours]
             assert commune.plan_en_cours == procedure_en_cours
 
@@ -3347,7 +3251,12 @@ class TestCommune:
                 type="Délibération d'approbation", date_evenement=timezone.now()
             )
 
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         siren_or_insee = (
             commune.collectivite_porteuse.siren
             or commune.collectivite_porteuse.code_insee
@@ -3366,13 +3275,23 @@ class TestCommune:
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
         )
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == "12345"
         assert commune.collectivite_porteuse_siren == ""
 
         procedure.collectivite_porteuse = commune
         procedure.save()
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == "13001"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3384,7 +3303,12 @@ class TestCommune:
             with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == "54321"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3400,13 +3324,23 @@ class TestCommune:
         procedure.event_set.create(
             type="Délibération d'approbation", date_evenement=timezone.now()
         )
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == ""
         assert commune.collectivite_porteuse_siren == "123456789"
 
         procedure.collectivite_porteuse = commune
         procedure.save()
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == "13001"
         assert commune.collectivite_porteuse_siren == ""
 
@@ -3418,7 +3352,12 @@ class TestCommune:
             with_perimetre__list=[commune],
         )
         procedure.event_set.create(type="Prescription", date_evenement=timezone.now())
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.prefetch_related(
+            models.Prefetch(
+                "procedures",
+                queryset=core_models.Procedure.objects.with_date_pivot(),
+            ),
+        ).first()
         assert commune.collectivite_porteuse_code_insee == ""
         assert commune.collectivite_porteuse_siren == "987654321"
 
@@ -3463,7 +3402,13 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_approuvees == [
                 procedure_opposable,
                 procedure_precedente_saisie_apres,
@@ -3505,7 +3450,13 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_approuvees == [
                 plan_opposable,
                 schema_opposable,
@@ -3535,7 +3486,13 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_approuvees == [procedure_opposable]
 
             assert commune.plan_opposable == procedure_opposable
@@ -3562,7 +3519,13 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    queryset=core_models.Procedure.objects.with_date_pivot(),
+                ),
+                "procedures__event_set",
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3589,7 +3552,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3619,7 +3584,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3660,7 +3627,9 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales().get()
+            commune = core_models.Commune.objects.prefetch_related(
+                "procedures", "procedures__event_set"
+            ).get()
             assert commune.procedures_principales_approuvees == []
 
             assert not commune.plan_opposable
@@ -3699,7 +3668,11 @@ class TestCommuneOpposabilite:
         )
 
         with django_assert_num_queries(2):
-            procedures = core_models.Procedure.objects.with_events()
+            procedures = (
+                core_models.Procedure.objects.with_date_pivot().prefetch_related(
+                    "event_set"
+                )
+            )
 
             assert all(
                 procedure.statut == core_models.EventCategory.APPROUVE
@@ -3707,12 +3680,17 @@ class TestCommuneOpposabilite:
             )
 
         with django_assert_num_queries(3):
-            commune = core_models.Commune.objects.with_procedures_principales(
-                avant=now - timedelta(days=31)
+            commune = core_models.Commune.objects.prefetch_related(
+                models.Prefetch(
+                    "procedures",
+                    core_models.Procedure.objects.with_date_pivot(
+                        now - timedelta(days=31)
+                    ).prefetch_related("event_set"),
+                )
             ).get()
 
         with django_assert_num_queries(0):
-            assert set(commune.procedures_principales) == {
+            assert set(commune.procedures_principales()) == {
                 procedure_opposable_fevrier,
                 procedure_opposable_janvier,
             }
@@ -3731,7 +3709,7 @@ class TestCommuneCodeEtat:
     def test_commune_sans_plans(self) -> None:
         CommuneFactory()
 
-        commune = core_models.Commune.objects.with_procedures_principales().first()
+        commune = core_models.Commune.objects.first()
         assert commune.code_etat_simplifie == "99"
         assert commune.code_etat_complet == "9999"
 

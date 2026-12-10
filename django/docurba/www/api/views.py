@@ -6,17 +6,23 @@ from django.db import models
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from rest_framework import generics
 
-from docurba.core.enums import TypeCollectivite
-from docurba.core.models import Collectivite, Commune, Procedure
+from docurba.core.enums import BaseDocumentType, TypeCollectivite
+from docurba.core.models import (
+    Collectivite,
+    Commune,
+    Event,
+    Procedure,
+    get_default_date_pivot,
+)
 from docurba.utils.api.views import PublicAPIView
 from docurba.utils.date import end_of_day
 
 
-def _avant(request: HttpRequest) -> datetime | None:
+def _date_pivot(request: HttpRequest) -> datetime:
     return (
         end_of_day(date.fromisoformat(request.GET.get("avant")))
         if request.GET.get("avant")
-        else None
+        else get_default_date_pivot()
     )
 
 
@@ -26,10 +32,48 @@ def format_date(value: datetime | None) -> str | None:
     return None
 
 
+CONCATENATED_TOPICS_AGGS = {
+    "concatenated_topics_as_string": models.aggregates.StringAgg(
+        "topics__display_name",
+        delimiter=models.Value(","),
+        order_by="topics__display_name",
+    )
+}
+
+
+def queryset_events() -> models.QuerySet:
+    return (
+        Event.objects.exclude_archived()
+        .exclude(date_evenement=None)
+        .only(
+            "type",
+            "date_evenement",
+            "is_valid",
+            "procedure_id",
+            "visibility",
+            "from_sudocuh",
+        )
+    )
+
+
+def queryset_procedures_principales(
+    date_pivot: datetime,
+) -> models.QuerySet:
+    return (
+        Procedure.objects.filter_principale()
+        .exclude_archived()
+        .with_date_pivot(date_pivot)
+        .annotate(**CONCATENATED_TOPICS_AGGS)
+        .prefetch_related(
+            models.Prefetch("event_set", queryset_events()),
+        )
+    )
+
+
 class PerimetresView(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
-            avant = _avant(request)
+            date_pivot = _date_pivot(request)
         except ValueError:
             return HttpResponseBadRequest(
                 "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
@@ -38,7 +82,11 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
         communes = (
             Commune.objects.only("type", "departement", "code_insee", "siren")
             .select_related("collectivite_ptr__code_insee", "collectivite_ptr__siren")
-            .with_procedures_principales(avant=avant)
+            .prefetch_related(
+                models.Prefetch(
+                    "procedures", queryset_procedures_principales(date_pivot)
+                )
+            )
             .order_by("code_insee", "siren")
         )
         if departement := request.GET.get("departement"):
@@ -69,7 +117,7 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
                 "opposable": commune.is_opposable(procedure),
             }
             for commune in communes.iterator(chunk_size=1000)
-            for procedure in commune.procedures_principales
+            for procedure in commune.procedures_principales()
         )
         return response
 
@@ -77,7 +125,7 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
 class CommunesView(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
-            avant = _avant(request)
+            date_pivot = _date_pivot(request)
         except ValueError:
             return HttpResponseBadRequest(
                 "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
@@ -89,7 +137,11 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
                     Commune.objects.filter(nouvelle_id=models.OuterRef("pk"))
                 )
             )
-            .with_procedures_principales(avant=avant)
+            .prefetch_related(
+                models.Prefetch(
+                    "procedures", queryset_procedures_principales(date_pivot)
+                )
+            )
             .select_related(
                 "departement__region",
                 "intercommunalite__departement__region",
@@ -334,16 +386,58 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
         return response
 
 
+def queryset_procedures(date_pivot: datetime) -> models.QuerySet:
+    return (
+        Procedure.objects.exclude_archived()
+        .filter_principale()
+        .filter(
+            doc_type="SCOT",
+        )
+        .with_date_pivot(date_pivot)
+        .prefetch_related(
+            models.Prefetch("event_set", queryset_events()),
+        )
+    )
+
+
+def queryset_portant_scot(date_pivot: datetime) -> models.QuerySet:
+    return (
+        Collectivite.objects.distinct()
+        .filter(
+            procedure__base_doc_type=BaseDocumentType.SCOT,
+            procedure__parente=None,
+            procedure__archived=False,
+        )
+        .select_related("departement__region")
+        .prefetch_related(
+            models.Prefetch(
+                "procedure_set",
+                queryset_procedures(date_pivot)
+                .annotate(**CONCATENATED_TOPICS_AGGS)
+                .order_by("created_at"),
+            ),
+            models.Prefetch(
+                "procedure_set__perimetre",
+                Commune.objects.select_related(
+                    "departement__region",
+                ).prefetch_related(
+                    models.Prefetch("procedures", queryset_procedures(date_pivot))
+                ),
+            ),
+        )
+    )
+
+
 class ScotsView(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
-            avant = _avant(request)
+            date_pivot = _date_pivot(request)
         except ValueError:
             return HttpResponseBadRequest(
                 "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
             )
 
-        collectivites = Collectivite.objects.portant_scot(avant=avant).order_by(
+        collectivites = queryset_portant_scot(date_pivot).order_by(
             "code_insee", "siren"
         )
 

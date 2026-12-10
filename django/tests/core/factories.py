@@ -256,6 +256,7 @@ class ProcedureFactory(factory.django.DjangoModelFactory):
     status = None
     doublon_cache_de = None
     project = factory.SubFactory(ProjectFactory)
+    date_pivot = core_models.get_default_date_pivot()
 
     class Params:
         with_parente = factory.Trait(

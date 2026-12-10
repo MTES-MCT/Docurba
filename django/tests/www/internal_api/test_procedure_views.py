@@ -26,7 +26,7 @@ BASE_QUERIES = (
     + 1  # count for pagination
     + 1  # filter procedures by departement for user access control
     + 1  # procedures details
-    + 1  # doc_frise_events for with_events()
+    + 1  # doc_frise_events
     + 1  # topics_through
     + 1  # perimetre
 )

@@ -472,15 +472,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
     LastUpdatedAt = serializers.DateTimeField(
         read_only=True, required=False, allow_null=True, source="last_updated_at"
     )
-    lastEvent = serializers.SerializerMethodField(
-        read_only=True, required=False, allow_null=True
-    )
-    lastImpactfulEvent = ProcedureEventSerializer(
-        read_only=True,
-        required=False,
-        allow_null=True,
-        source="dernier_event_impactant",
-    )
     approvalDate = serializers.DateTimeField(
         read_only=True, source="date_approbation", allow_null=True
     )
@@ -542,9 +533,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "comment",
             "createdAt",
             "LastUpdatedAt",
-            # Events
-            "lastEvent",
-            "lastImpactfulEvent",
             # Dates
             "approvalDate",
             "prescriptionDate",
@@ -576,15 +564,22 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
         return other_comment
 
-    def get_lastEvent(self, obj) -> str | None:  # noqa: ANN001, N802
-        # events are ordered antechronologically.
-        if getattr(obj, "events_prefetched", None):
-            instance = obj.events_prefetched[0]
-            serializer = ProcedureEventSerializer(
-                read_only=True, required=False, allow_null=True, instance=instance
-            )
-            return serializer.data
-        return None
+    def to_representation(self, value: str) -> dict:
+        result = super().to_representation(value)
+
+        last_event = value.last_event()
+        last_impactful_event = value.last_impactful_event()
+
+        result["lastEvent"] = (
+            ProcedureEventSerializer(instance=last_event).data if last_event else None
+        )
+        result["lastImpactfulEvent"] = (
+            ProcedureEventSerializer(instance=last_impactful_event).data
+            if last_impactful_event
+            else None
+        )
+
+        return result
 
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username
@@ -730,6 +725,11 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 project_id=project.pk,
             )
         instance.save()
+        # No events exists at procedure creation, so we force django to not request db for events related data (approvalDate, prescriptionDate)
+        models.prefetch_related_objects(
+            [instance],
+            models.Prefetch("event_set", queryset=Event.objects.none()),
+        )
         return instance
 
     def validate_collectiviteCode(self, value: str) -> str:  # noqa: N802

@@ -40,7 +40,7 @@ class TestProcedureList:
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         procedure = ProcedureFactory()
-        with django_assert_num_queries(8):
+        with django_assert_num_queries(7):
             response = admin_session_client.get(
                 reverse("admin:core_procedure_changelist")
             )
@@ -82,7 +82,7 @@ class TestProcedureList:
         assertNotContains(response, procedure_cc.pk)
         assertContains(response, procedure_polem.pk)
 
-        with django_assert_num_queries(8):
+        with django_assert_num_queries(7):
             response = admin_session_client.get(
                 reverse("admin:core_procedure_changelist")
             )
