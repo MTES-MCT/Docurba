@@ -397,6 +397,9 @@ class Procedure(models.Model):
     name_complement = models.CharField(
         blank=True, default="", db_default="", verbose_name="complément du nom"
     )
+    custom_zone_name = models.CharField(
+        blank=True, verbose_name="nom de zone personnalisé"
+    )
     commentaire = models.TextField(blank=True, null=True)  # noqa: DJ001
     comment_from_sudocuh = models.TextField(blank=True)
     comment_dgd = models.TextField(blank=True, null=True)  # noqa: DJ001
