@@ -7,6 +7,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': '30001_COM',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -50,6 +51,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30002',
         'departementCode': '30',
+        'id': '30002_COM',
         'intercommunaliteCode': '',
         'intitule': 'Aigremont',
         'regionCode': '76',
@@ -93,6 +95,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -144,6 +147,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': '30001_COM',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -191,6 +195,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -238,6 +243,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': '30001_COM',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -281,6 +287,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -328,6 +335,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -371,6 +379,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -414,6 +423,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -465,6 +475,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -512,6 +523,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -555,6 +567,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': '253000020_SMO',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -616,6 +629,7 @@
         'collectivite_porteuse': dict({
           'codeInsee': '',
           'departementCode': '30',
+          'id': '253000020_SMO',
           'intercommunaliteCode': '',
           'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
           'regionCode': '76',
@@ -699,6 +713,7 @@
     'collectivite_porteuse': dict({
       'codeInsee': '',
       'departementCode': '30',
+      'id': '253000020_SMO',
       'intercommunaliteCode': '',
       'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
       'regionCode': '76',

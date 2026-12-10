@@ -294,6 +294,7 @@ class TestCollectivitesAPI:
 
         assert response.status_code == 200
         assert response.json() == {
+            "id": "987654321_CC",
             "codeInsee": "",
             "siren": "987654321",
             "type": "CC",
@@ -322,6 +323,7 @@ class TestCollectivitesAPI:
 
         assert response.status_code == 200
         assert response.json() == {
+            "id": "30840_COM",
             "codeInsee": "30840",
             "siren": "",
             "type": "COM",
