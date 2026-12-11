@@ -330,6 +330,10 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
         required=False, child=serializers.CharField()
     )
     collectiviteCode = serializers.CharField(required=False)
+    customZoneName = serializers.CharField(
+        required=False,
+        source="custom_zone_name",
+    )
 
     class Meta:
         model = Procedure
@@ -341,6 +345,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
             "number",
             "perimetreCodes",
             "collectiviteCode",
+            "customZoneName",
         ]
 
     def validate_collectiviteCode(self, value: str) -> str:  # noqa: N802
@@ -415,6 +420,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
                 vaut_PLH=principal_procedure.vaut_PLH,
                 type=self.validated_data["type"],
                 name_complement=self.validated_data.get("name_complement"),
+                custom_zone_name=principal_procedure.custom_zone_name,
                 numero=self.validated_data.get("numero"),
             )
 

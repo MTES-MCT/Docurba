@@ -1118,6 +1118,62 @@ class TestProcedureName:
             == "Following communes have not been found: ['00000']."
         )
 
+    def test_zone_name__principal_procedure(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        commune = core_factories.CommuneFactory(for_snapshot=True)
+
+        query_params = {
+            "type": core_enums.ProcedureType.ELABORATION,
+            "docType": core_enums.TypeDocument.SCOT,
+            "perimetreCodes": [
+                commune.code_insee,
+            ],  # procedure creation is on active communes only.
+            "collectiviteCode": commune.code_insee,
+            "customZoneName": "de la terre d'Argence",
+        }
+        with (
+            django_assert_num_queries(self.base_queries - 1),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode(query_params, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["name"] == "Elaboration SCOT de la terre d'Argence"
+
+    def test_zone_name__secondary_procedure(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        commune = core_factories.CommuneFactory(for_snapshot=True)
+        procedure = core_factories.ProcedureFactory(
+            for_snapshot=True,
+            custom_zone_name="de la terre d'Argence",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+
+        query_params = {
+            "parentId": str(procedure.pk),
+            "type": core_enums.ProcedureType.MISE_EN_COMPATIBILITE,
+            "nameComplement": "mise en conformité",
+            "customZoneName": "de la terre d'Argence",
+        }
+        with (
+            django_assert_num_queries(self.base_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode(query_params, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert (
+            response.json()["name"]
+            == "Mise en compatibilité PLU de la terre d'Argence - mise en conformité"
+        )
+
 
 @pytest.mark.django_db
 class TestProcedureCreation:
