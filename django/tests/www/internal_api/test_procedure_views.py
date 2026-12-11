@@ -1890,7 +1890,7 @@ class TestProcedureCreation:
         assert core_models.Procedure.objects.count() == 1
         procedure = core_models.Procedure.objects.first()
         assert procedure.name_complement == expected_name_complement
-        assert procedure.computed_name == response.json()["name"]
+        assert procedure.dynamic_name == response.json()["name"]
 
     def test_sectoriel(
         self,

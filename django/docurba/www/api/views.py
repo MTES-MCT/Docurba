@@ -411,7 +411,7 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
             if scot_opposable:
                 champs_opposable = {
                     "pa_id": scot_opposable.id,
-                    "pa_nom_schema": scot_opposable.computed_name,
+                    "pa_nom_schema": scot_opposable.dynamic_name,
                     "pa_noserie_procedure": scot_opposable.from_sudocuh,
                     "pa_scot_interdepartement": scot_opposable.is_interdepartemental,
                     "pa_date_publication_perimetre": format_date(
@@ -436,7 +436,7 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
             if scot_en_cours:
                 champs_en_cours = {
                     "pc_id": scot_en_cours.id,
-                    "pc_nom_schema": scot_en_cours.computed_name,
+                    "pc_nom_schema": scot_en_cours.dynamic_name,
                     "pc_noserie_procedure": scot_en_cours.from_sudocuh,
                     "pc_proc_elaboration_revision": scot_en_cours.type,
                     "pc_scot_interdepartement": scot_en_cours.is_interdepartemental,
