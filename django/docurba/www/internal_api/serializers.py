@@ -446,7 +446,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
                 vaut_PDM=vaut_PDM,
                 **self.validated_data,
             )
-        return {"name": instance.computed_name}
+        return {"name": instance.dynamic_name}
 
 
 class ProcedureSerializer(serializers.ModelSerializer):
@@ -457,7 +457,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
         read_only=True, many=True, source="topics_through"
     )
     perimetre = CommuneSerializer(read_only=True, many=True)
-    name = serializers.CharField(read_only=True, source="computed_name")
+    name = serializers.CharField(read_only=True, source="dynamic_name")
     projectId = serializers.CharField(read_only=True, source="project_id")
     commentDGD = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="comment_dgd"
