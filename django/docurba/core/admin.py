@@ -356,7 +356,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         *autocomplete_fields,
         *readonly_fields,
         *raw_id_fields,
-        "name",
+        "custom_zone_name",
         "name_complement",
         "soft_delete",
     ]
