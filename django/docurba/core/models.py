@@ -525,7 +525,7 @@ class Procedure(models.Model):
         )
 
     def __str__(self) -> str:
-        return ("🤖 " if not self.name else "") + self.computed_name
+        return ("🤖 " if not self.name else "") + self.dynamic_name
 
     def __lt__(self, other: Self) -> bool:
         if self.date_approbation and other.date_approbation:
@@ -673,7 +673,7 @@ class Procedure(models.Model):
         return sorted({commune.departement.code_insee for commune in self._perimetre})
 
     @property
-    def computed_name(self) -> str:
+    def dynamic_name(self) -> str:
         return " ".join(
             part
             for part in [
