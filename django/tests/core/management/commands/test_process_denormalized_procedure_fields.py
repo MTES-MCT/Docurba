@@ -52,7 +52,9 @@ class TestProcessDenormalizedProcedureFields:
         output = capsys.readouterr()
 
         # No procedure to update
-        expected_csv = "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements;dynamic_current_perimetre;current_perimetre\n"
+        expected_csv = (
+            "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements\n"
+        )
         assert expected_csv == output.out
         assert caplog.messages[-1] == "0 inconsistent procedures"
 
@@ -76,8 +78,6 @@ class TestProcessDenormalizedProcedureFields:
             "doc_type": "",
             "dynamic_departements": "['30']",
             "departements": "",
-            "dynamic_current_perimetre": "[{'name': 'Ners', 'inseeCode': '30188'}, {'name': 'Nîmes', 'inseeCode': '30189'}]",
-            "current_perimetre": "",
         }
 
         # Check by default.

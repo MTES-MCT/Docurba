@@ -1,5 +1,6 @@
 import csv
 import logging
+from copy import deepcopy
 from datetime import timedelta
 from itertools import batched
 from math import ceil
@@ -45,10 +46,13 @@ class Command(BaseCommand):
         **options: dict,  # noqa: ARG002
     ) -> None:
         logger = logging.getLogger(self.__class__.__module__)
+
+        # procedure.current_perimetre is currently not ready to be
+        # cleaned automatically.
+        monitored_procedure_fields = deepcopy(Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS)
+        monitored_procedure_fields.pop("dynamic_current_perimetre")
         procedure_normalized_and_denormalized_fields = [
-            field
-            for items in Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS.items()
-            for field in items
+            field for items in monitored_procedure_fields.items() for field in items
         ]
         writer = csv.DictWriter(
             self.stdout,
@@ -111,7 +115,7 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     Procedure.objects.bulk_update(
                         procedures,
-                        fields=Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS.values(),
+                        fields=monitored_procedure_fields.values(),
                     )
 
         inconsistencies_msg = (
