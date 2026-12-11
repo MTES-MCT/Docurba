@@ -492,6 +492,10 @@ class ProcedureSerializer(serializers.ModelSerializer):
     fromSudocuhID = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="from_sudocuh"
     )
+    zoneName = serializers.CharField(
+        read_only=True,
+        source="zone_name",
+    )
     # Write only fields
     perimetreCodes = serializers.ListField(
         write_only=True,
@@ -565,6 +569,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "startedBeforeHuwartLaw",
             "type",
             "number",
+            "zoneName",
         ]
         depth = 4
 
