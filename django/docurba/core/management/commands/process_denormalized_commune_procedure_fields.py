@@ -111,9 +111,10 @@ class Command(BaseCommand):
 
         inconsistencies_msg = f"{total_inconsistent_commune_procedures_count} inconsistent communes_procedures"
         if tell_slack:
-            send_slack_message(
-                text=inconsistencies_msg,
-                url=settings.SLACK_TECH_MONITORING_URL,
-            )
+            if total_inconsistent_commune_procedures_count:
+                send_slack_message(
+                    text=inconsistencies_msg,
+                    url=settings.SLACK_TECH_MONITORING_URL,
+                )
         else:
             logger.info(inconsistencies_msg)
