@@ -475,6 +475,30 @@ class TestProcedureList:
             {"name": "zan", "comment": ""}
         ]
 
+    def test_serializer_with_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        _, communes, logged_in_profile = self._create_collectivite_perimetre_profile()
+        core_factories.ProcedureFactory(
+            for_snapshot=True,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            custom_zone_name="de la terre d'Argence",
+        )
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert (
+            response.json()["results"][0]["name"]
+            == "Élaboration 1 PLUi de la terre d'Argence"
+        )
+        assert response.json()["results"][0]["zoneName"] == "de la terre d'Argence"
+
     def test_serializer_with_topic_other_comment(
         self,
         api_client_with_auth: SupabaseApiTestClient,
