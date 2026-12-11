@@ -82,7 +82,7 @@ class TestPopulateProcedureCustomZoneName:
                 "name_complement": expected_name_complement,
                 "zone_name": expected_custom_zone_name,
                 "name": procedure_kwargs["name"],
-                "computed_name": procedure.computed_name,
+                "dynamic_name": procedure.dynamic_name,
             }
             reader = csv.DictReader(StringIO(output.out), delimiter=";")
             first_line = next(reader)

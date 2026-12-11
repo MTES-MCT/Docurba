@@ -31,7 +31,7 @@ class Command(BaseCommand):
                 "name_complement",
                 "zone_name",
                 "name",
-                "computed_name",
+                "dynamic_name",
             ]
         )
 
@@ -72,7 +72,7 @@ class Command(BaseCommand):
                         procedure.name_complement,
                         procedure.custom_zone_name,
                         procedure.name,
-                        procedure.computed_name,
+                        procedure.dynamic_name,
                     ]
                 )
             if wet_run:

@@ -823,7 +823,7 @@ class TestProcedure:
             in core_enums.ProcedureType.secondary()
         )
 
-    def test_computed_name(self) -> None:
+    def test_dynamic_name(self) -> None:
 
         procedure = ProcedureFactory(
             collectivite_porteuse__for_snapshot=True,
@@ -831,7 +831,7 @@ class TestProcedure:
             base_doc_type=core_enums.BaseDocumentType.PLU,
         )
         assert (
-            procedure.computed_name
+            procedure.dynamic_name
             == "Abrogation 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
@@ -842,7 +842,7 @@ class TestProcedure:
             base_doc_type=core_enums.BaseDocumentType.PLU,
             custom_zone_name="de la Terre d'Argence",
         )
-        assert procedure.computed_name == "Abrogation 1 PLU de la Terre d'Argence"
+        assert procedure.dynamic_name == "Abrogation 1 PLU de la Terre d'Argence"
 
         # With name complement
         procedure = ProcedureFactory(
@@ -852,7 +852,7 @@ class TestProcedure:
             name_complement="complément du nom",
         )
         assert (
-            procedure.computed_name
+            procedure.dynamic_name
             == "Abrogation 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire - complément du nom"
         )
 
@@ -864,7 +864,7 @@ class TestProcedure:
             numero="5",
         )
         assert (
-            procedure.computed_name
+            procedure.dynamic_name
             == "Révision 5 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
@@ -878,7 +878,7 @@ class TestProcedure:
             name_complement="prescrit le 6 janvier 2010",
         )
         assert (
-            procedure.computed_name
+            procedure.dynamic_name
             == "Révision 5 PLU de la Terre d'Argence - prescrit le 6 janvier 2010"
         )
 
@@ -897,7 +897,7 @@ class TestProcedure:
             base_doc_type=core_enums.TypeDocument.PLU,
         )
         assert (
-            procedure.computed_name
+            procedure.dynamic_name
             == "Elaboration 1 PLUiS Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
