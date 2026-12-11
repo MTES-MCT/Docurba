@@ -22,7 +22,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-222222222222',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': "Révision du PLU d'Aigaliers",
+      'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -43,6 +43,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Aigaliers',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -65,7 +66,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-444444444444',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': "Révision du PLU d'Aigremont",
+      'name': 'Élaboration 1 PLU Aigremont',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -86,6 +87,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Aigremont',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -108,7 +110,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -129,6 +131,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -159,7 +162,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-222222222222',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': "Révision du PLU d'Aigaliers",
+      'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -180,6 +183,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Aigaliers',
     }),
   ])
 # ---
@@ -206,7 +210,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -227,6 +231,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -253,7 +258,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-222222222222',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': "Révision du PLU d'Aigaliers",
+      'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -274,6 +279,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Aigaliers',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -296,7 +302,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -317,6 +323,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -343,7 +350,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-222222222222',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Seconde procédure',
+      'name': 'Élaboration 1 PLU Bellegarde',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -364,6 +371,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Bellegarde',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -386,7 +394,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-333333333333',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Troisième procédure',
+      'name': 'Élaboration 1 PLU Fourques',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -407,6 +415,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Fourques',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -429,7 +438,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -450,6 +459,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -480,7 +490,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -501,6 +511,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -527,7 +538,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-222222222222',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Seconde procédure',
+      'name': 'Élaboration 1 PLU Bellegarde',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -548,6 +559,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Bellegarde',
     }),
     dict({
       'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
@@ -570,7 +582,7 @@
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
       'lastEvent': None,
       'lastImpactfulEvent': None,
-      'name': 'Élaboration du PLU de Nantes',
+      'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
       'parentId': None,
       'perimetre': list([
@@ -591,6 +603,7 @@
       'topics': list([
       ]),
       'type': 'Élaboration',
+      'zoneName': 'Beaucaire',
     }),
   ])
 # ---
@@ -631,7 +644,7 @@
         'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
         'lastEvent': None,
         'lastImpactfulEvent': None,
-        'name': 'Élaboration du PLU de Nantes',
+        'name': "Élaboration 1 PLUi Syndicat mixte d'équipement de la commune de Beaucaire",
         'number': '1',
         'parentId': None,
         'perimetre': list([
@@ -688,6 +701,7 @@
         'topics': list([
         ]),
         'type': 'Élaboration',
+        'zoneName': "Syndicat mixte d'équipement de la commune de Beaucaire",
       }),
     ]),
   })
@@ -714,7 +728,7 @@
     'id': '1cd65b57-7027-4aa5-8d19-222222222222',
     'lastEvent': None,
     'lastImpactfulEvent': None,
-    'name': 'Révision du PLU de Nantes',
+    'name': "Élaboration 1 PLUi Syndicat mixte d'équipement de la commune de Beaucaire",
     'number': '1',
     'parentId': '1cd65b57-7027-4aa5-8d19-111111111111',
     'perimetre': list([
@@ -771,6 +785,7 @@
     'topics': list([
     ]),
     'type': 'Élaboration',
+    'zoneName': "Syndicat mixte d'équipement de la commune de Beaucaire",
   })
 # ---
 # name: TestProcedureList.test_serializer_with_events[lastEvent]

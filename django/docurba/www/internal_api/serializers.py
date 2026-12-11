@@ -330,6 +330,10 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
         required=False, child=serializers.CharField()
     )
     collectiviteCode = serializers.CharField(required=False)
+    customZoneName = serializers.CharField(
+        required=False,
+        source="custom_zone_name",
+    )
 
     class Meta:
         model = Procedure
@@ -341,6 +345,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
             "number",
             "perimetreCodes",
             "collectiviteCode",
+            "customZoneName",
         ]
 
     def validate_collectiviteCode(self, value: str) -> str:  # noqa: N802
@@ -415,6 +420,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
                 vaut_PLH=principal_procedure.vaut_PLH,
                 type=self.validated_data["type"],
                 name_complement=self.validated_data.get("name_complement"),
+                custom_zone_name=principal_procedure.custom_zone_name,
                 numero=self.validated_data.get("numero"),
             )
 
@@ -446,7 +452,7 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
                 vaut_PDM=vaut_PDM,
                 **self.validated_data,
             )
-        return {"name": instance.computed_name}
+        return {"name": instance.dynamic_name}
 
 
 class ProcedureSerializer(serializers.ModelSerializer):
@@ -457,7 +463,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
         read_only=True, many=True, source="topics_through"
     )
     perimetre = CommuneSerializer(read_only=True, many=True)
-    name = serializers.CharField(read_only=True, source="computed_name")
+    name = serializers.CharField(read_only=True, source="dynamic_name")
     projectId = serializers.CharField(read_only=True, source="project_id")
     commentDGD = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="comment_dgd"
@@ -492,6 +498,10 @@ class ProcedureSerializer(serializers.ModelSerializer):
     fromSudocuhID = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="from_sudocuh"
     )
+    zoneName = serializers.CharField(
+        read_only=True,
+        source="zone_name",
+    )
     # Write only fields
     perimetreCodes = serializers.ListField(
         write_only=True,
@@ -504,13 +514,22 @@ class ProcedureSerializer(serializers.ModelSerializer):
         required=False,
     )
     topicsList = serializers.ListField(
-        write_only=True, child=serializers.CharField(), allow_empty=True
+        required=False,
+        write_only=True,
+        child=serializers.CharField(),
+        allow_empty=True,
     )
     otherTopicComment = serializers.CharField(
         required=False, allow_blank=True, write_only=True
     )
     nameComplement = serializers.CharField(
         required=False, allow_blank=True, write_only=True, source="name_complement"
+    )
+    customZoneName = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        source="custom_zone_name",
     )
     # Both
     parentId = serializers.UUIDField(
@@ -556,6 +575,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "topicsList",
             "otherTopicComment",
             "nameComplement",
+            "customZoneName",
         ]
         fields = [
             *read_only_fields,
@@ -565,6 +585,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "startedBeforeHuwartLaw",
             "type",
             "number",
+            "zoneName",
         ]
         depth = 4
 
@@ -589,8 +610,8 @@ class ProcedureSerializer(serializers.ModelSerializer):
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username
         # Remove these keys from `validated_data` because they are not Procedure attributes.
-        topics_list = validated_data.pop("topicsList")
-        other_topic_comment = validated_data.pop("otherTopicComment")
+        topics_list = validated_data.pop("topicsList", None)
+        other_topic_comment = validated_data.pop("otherTopicComment", None)
         if validated_data["type"] in ProcedureType.principal():
             doc_type = validated_data.pop("doc_type")
             collectivite_code = validated_data.pop("collectiviteCode")
@@ -647,8 +668,9 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 "collectivite_porteuse": principal_procedure.collectivite_porteuse,
                 "testing": True,
                 "owner_id": owner_id,
-                "name_complement": validated_data.get("name_complement"),
+                "name_complement": validated_data.get("name_complement", ""),
                 "numero": validated_data.get("numero", ""),
+                "custom_zone_name": principal_procedure.custom_zone_name,
             }
 
         instance = super().create(validated_data=instance_data)
@@ -698,19 +720,21 @@ class ProcedureSerializer(serializers.ModelSerializer):
         instance.project_id = project.pk
 
         # Topics
-        topics_by_name = {
-            topic["name"]: topic["id"] for topic in Topic.objects.values("name", "id")
-        }
+        if topics_list:
+            topics_by_name = {
+                topic["name"]: topic["id"]
+                for topic in Topic.objects.values("name", "id")
+            }
 
-        procedure_topics = [
-            ProcedureTopic(
-                procedure_id=instance.pk,
-                topic_id=topics_by_name[topic],
-                comment=other_topic_comment if topic == "other" else "",
-            )
-            for topic in topics_list
-        ]
-        ProcedureTopic.objects.bulk_create(procedure_topics)
+            procedure_topics = [
+                ProcedureTopic(
+                    procedure_id=instance.pk,
+                    topic_id=topics_by_name[topic],
+                    comment=other_topic_comment if topic == "other" else "",
+                )
+                for topic in topics_list
+            ]
+            ProcedureTopic.objects.bulk_create(procedure_topics)
 
         # Invitations
         user_email = self.context["request"].user.email
@@ -761,7 +785,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
     def validate(self, data: dict) -> dict:
         error_msg = None
-        if len(data["perimetreCodes"]) == 1 and data["doc_type"] in [
+        if len(data.get("perimetreCodes", [])) == 1 and data["doc_type"] in [
             "PLUi",
             "PLUiH",
             "PLUiM",
@@ -770,7 +794,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
         ]:
             error_msg = f"{data['doc_type']} is an intermunicipality document but only one town has been selected."
 
-        if len(data["perimetreCodes"]) > 1 and data["doc_type"] in [
+        if len(data.get("perimetreCodes", [])) > 1 and data["doc_type"] in [
             "CC",
             "PLU",
         ]:
@@ -790,14 +814,15 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "perimetreCodes",
             "doc_type",
         ]
-        if not data.get("parente_id") and not all(
-            field in data for field in principal_procedure_required_fields
-        ):
-            raise serializers.ValidationError(
-                (
-                    f"Missing principal procedure required field. Mandatory fields are: {principal_procedure_required_fields}",
-                ),
-            )
+        if not data.get("parente_id"):
+            if not all(field in data for field in principal_procedure_required_fields):
+                error_msg = serializers.ValidationError(
+                    (
+                        f"Missing principal procedure required field. Mandatory fields are: {principal_procedure_required_fields}",
+                    ),
+                )
+            if data.get("custom_zone_name") and data["doc_type"] != TypeDocument.SCOT:
+                error_msg = "Custom zone names are allowed only for SCOT procedures."
 
         if error_msg:
             raise serializers.ValidationError(error_msg)

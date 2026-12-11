@@ -1,5 +1,6 @@
 import csv
 import logging
+from copy import deepcopy
 from datetime import timedelta
 from itertools import batched
 from math import ceil
@@ -45,10 +46,13 @@ class Command(BaseCommand):
         **options: dict,  # noqa: ARG002
     ) -> None:
         logger = logging.getLogger(self.__class__.__module__)
+
+        # procedure.current_perimetre is currently not ready to be
+        # cleaned automatically.
+        monitored_procedure_fields = deepcopy(Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS)
+        monitored_procedure_fields.pop("dynamic_current_perimetre")
         procedure_normalized_and_denormalized_fields = [
-            field
-            for items in Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS.items()
-            for field in items
+            field for items in monitored_procedure_fields.items() for field in items
         ]
         writer = csv.DictWriter(
             self.stdout,
@@ -59,12 +63,12 @@ class Command(BaseCommand):
         writer.writeheader()
 
         total_inconsistent_procedures_count = 0
-        yesterday = (timezone.now() - timedelta(days=1)).day
+        yesterday = (timezone.now() - timedelta(days=1)).date()
         procedures_qs = Procedure.objects.defer(None)
         if yesterday_only:
             procedures_qs = procedures_qs.filter(
-                models.Q(created_at__day=yesterday)
-                | models.Q(last_updated_at__day=yesterday)
+                models.Q(created_at__date=yesterday.isoformat())
+                | models.Q(last_updated_at__date=yesterday.isoformat())
             )
         procedures_pks = procedures_qs.values_list("pk", flat=True)
 
@@ -111,16 +115,17 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     Procedure.objects.bulk_update(
                         procedures,
-                        fields=Procedure.DYNAMIC_TO_DENORMALIZED_FIELDS.values(),
+                        fields=monitored_procedure_fields.values(),
                     )
 
         inconsistencies_msg = (
             f"{total_inconsistent_procedures_count} inconsistent procedures"
         )
         if tell_slack:
-            send_slack_message(
-                text=inconsistencies_msg,
-                url=settings.SLACK_TECH_MONITORING_URL,
-            )
+            if total_inconsistent_procedures_count:
+                send_slack_message(
+                    text=inconsistencies_msg,
+                    url=settings.SLACK_TECH_MONITORING_URL,
+                )
         else:
             logger.info(inconsistencies_msg)

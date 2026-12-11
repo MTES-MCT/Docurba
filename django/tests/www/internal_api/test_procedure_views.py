@@ -245,7 +245,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            name="Révision du PLU d'Aigaliers",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite_with_code_insee,
             with_perimetre=True,
@@ -261,7 +260,6 @@ class TestProcedureList:
         aigremont = core_factories.CommuneFactory(code_insee="30002")
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-444444444444"),
-            name="Révision du PLU d'Aigremont",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=aigremont,
             with_perimetre=True,
@@ -325,7 +323,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            name="Seconde procédure",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
@@ -338,7 +335,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-333333333333"),
-            name="Troisième procédure",
             status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
@@ -479,6 +475,30 @@ class TestProcedureList:
             {"name": "zan", "comment": ""}
         ]
 
+    def test_serializer_with_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        _, communes, logged_in_profile = self._create_collectivite_perimetre_profile()
+        core_factories.ProcedureFactory(
+            for_snapshot=True,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            custom_zone_name="de la terre d'Argence",
+        )
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert (
+            response.json()["results"][0]["name"]
+            == "Élaboration 1 PLUi de la terre d'Argence"
+        )
+        assert response.json()["results"][0]["zoneName"] == "de la terre d'Argence"
+
     def test_serializer_with_topic_other_comment(
         self,
         api_client_with_auth: SupabaseApiTestClient,
@@ -517,7 +537,6 @@ class TestProcedureList:
             self._create_collectivite_perimetre_profile()
         )
         core_factories.ProcedureFactory(
-            name="",
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes[:1],
@@ -525,13 +544,11 @@ class TestProcedureList:
             for_snapshot=True,
         )
         core_factories.ProcedureFactory(
-            name="",
             id=uuid.UUID("22222222-7027-4aa5-8d19-222222222222"),
             with_perimetre=True,
             with_perimetre__list=communes,
         )
         core_factories.ProcedureFactory(
-            name="",
             id=uuid.UUID("33333333-7027-4aa5-8d19-333333333333"),
             with_perimetre=True,
             with_perimetre__list=communes,
@@ -1101,6 +1118,62 @@ class TestProcedureName:
             == "Following communes have not been found: ['00000']."
         )
 
+    def test_zone_name__principal_procedure(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        commune = core_factories.CommuneFactory(for_snapshot=True)
+
+        query_params = {
+            "type": core_enums.ProcedureType.ELABORATION,
+            "docType": core_enums.TypeDocument.SCOT,
+            "perimetreCodes": [
+                commune.code_insee,
+            ],  # procedure creation is on active communes only.
+            "collectiviteCode": commune.code_insee,
+            "customZoneName": "de la terre d'Argence",
+        }
+        with (
+            django_assert_num_queries(self.base_queries - 1),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode(query_params, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert response.json()["name"] == "Elaboration SCOT de la terre d'Argence"
+
+    def test_zone_name__secondary_procedure(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        commune = core_factories.CommuneFactory(for_snapshot=True)
+        procedure = core_factories.ProcedureFactory(
+            for_snapshot=True,
+            custom_zone_name="de la terre d'Argence",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+
+        query_params = {
+            "parentId": str(procedure.pk),
+            "type": core_enums.ProcedureType.MISE_EN_COMPATIBILITE,
+            "nameComplement": "mise en conformité",
+            "customZoneName": "de la terre d'Argence",
+        }
+        with (
+            django_assert_num_queries(self.base_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode(query_params, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert (
+            response.json()["name"]
+            == "Mise en compatibilité PLU de la terre d'Argence - mise en conformité"
+        )
+
 
 @pytest.mark.django_db
 class TestProcedureCreation:
@@ -1134,6 +1207,7 @@ class TestProcedureCreation:
         + 1  # for computing procedure.doc_type for procedure.dynamic_doc_type
         + 1  # check invitation does not exist
         + 1  # to create in projects_sharing
+        + 1  # collectivite name
         + 1  # to save the instance again
         + 7  # to serialize the result
     )
@@ -1777,6 +1851,86 @@ class TestProcedureCreation:
         )
         assert core_models.Procedure.objects.count() == 0
 
+    def test_principal_procedure_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        perimetre_insee_codes = [commune.code_insee for commune in perimetre]
+        data = self._default_post_data(
+            collectivite=collectivite, perimetre=perimetre_insee_codes
+        ) | {
+            "customZoneName": "de la terre d'Argence",
+            "docType": core_enums.BaseDocumentType.SCOT,
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 201
+        assert response.json()["zoneName"] == "de la terre d'Argence"
+        assert response.json()["name"] == "Abrogation 1 SCOT de la terre d'Argence"
+        procedure = core_models.Procedure.objects.first()
+        assert procedure.custom_zone_name == "de la terre d'Argence"
+
+    def test_secondary_procedure_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        principal_procedure = core_factories.ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=perimetre,
+            for_snapshot=True,
+            custom_zone_name="de la terre d'Argence",
+        )
+
+        data = {
+            "number": "3",
+            "type": core_enums.ProcedureType.MISE_A_JOUR,
+            "parentId": str(principal_procedure.pk),
+            "customZoneName": "un autre nom de zone",
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 201
+        assert response.json()["zoneName"] == "de la terre d'Argence"
+        assert response.json()["name"] == "Mise à jour 3 SCOT de la terre d'Argence"
+        procedure = core_models.Procedure.objects.get(parente=principal_procedure.pk)
+        assert procedure.custom_zone_name == "de la terre d'Argence"
+
+    def test_custom_zone_name__validation_error(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        data = self._default_post_data(
+            collectivite=collectivite, perimetre=[perimetre[0].code_insee]
+        ) | {
+            "customZoneName": "de la terre d'Argence",
+            "docType": core_enums.TypeDocument.CC,
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 400
+        assert core_models.Procedure.objects.count() == 0
+        assert (
+            response.json()["non_field_errors"][0]
+            == "Custom zone names are allowed only for SCOT procedures."
+        )
+
     @pytest.mark.parametrize(
         ("doc_types", "nb_communes_in_perimetre", "expected_error_message"),
         [
@@ -1897,7 +2051,7 @@ class TestProcedureCreation:
         assert core_models.Procedure.objects.count() == 1
         procedure = core_models.Procedure.objects.first()
         assert procedure.name_complement == expected_name_complement
-        assert procedure.computed_name == response.json()["name"]
+        assert procedure.dynamic_name == response.json()["name"]
 
     def test_sectoriel(
         self,

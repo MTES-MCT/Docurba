@@ -343,6 +343,7 @@ class Procedure(models.Model):
         "dynamic_doc_type": "doc_type",
         "dynamic_departements": "departements",
         "dynamic_current_perimetre": "current_perimetre",
+        "dynamic_name": "name",
     }
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     test = models.BooleanField(db_default=False)
@@ -396,6 +397,9 @@ class Procedure(models.Model):
     name = models.TextField(blank=True, null=True)  # noqa: DJ001
     name_complement = models.CharField(
         blank=True, default="", db_default="", verbose_name="complément du nom"
+    )
+    custom_zone_name = models.CharField(
+        blank=True, verbose_name="nom de zone personnalisé"
     )
     commentaire = models.TextField(blank=True, null=True)  # noqa: DJ001
     comment_from_sudocuh = models.TextField(blank=True)
@@ -537,7 +541,7 @@ class Procedure(models.Model):
         )
 
     def __str__(self) -> str:
-        return ("🤖 " if not self.name else "") + self.computed_name
+        return ("🤖 " if not self.name else "") + self.dynamic_name
 
     def __lt__(self, other: Self) -> bool:
         if self.date_approbation and other.date_approbation:
@@ -669,17 +673,7 @@ class Procedure(models.Model):
         return sorted({commune.departement.code_insee for commune in self._perimetre})
 
     @property
-    def computed_name(self) -> str:
-        if self.name:
-            if (
-                self.name_complement
-                and not self.name.endswith(
-                    self.name_complement
-                )  # do not display twice the name_complement when the name already includes it (old procedures)
-            ):
-                return f"{self.name} - {self.name_complement}"
-            return self.name
-
+    def dynamic_name(self) -> str:
         return " ".join(
             part
             for part in [
@@ -705,6 +699,8 @@ class Procedure(models.Model):
         If the procedure is not saved in the database yet, the perimetre can't include delegated towns
         because only active communes can be selected when creating a procedure.
         """
+        if self.custom_zone_name:
+            return self.custom_zone_name
         perimetre_qs = self._perimetre
         if perimetre_qs:
             if len(perimetre_qs) == 1:
@@ -721,7 +717,13 @@ class Procedure(models.Model):
                 ]
                 if len(communes_deleguees_opposables) == 1:
                     return communes_deleguees_opposables[0].nom
-        return self.collectivite_porteuse.nom if self.collectivite_porteuse else ""
+
+        # Until we are sure every collectivite_porteuse_id
+        # exists in the Collectivite table.
+        try:
+            return self.collectivite_porteuse.nom if self.collectivite_porteuse else ""
+        except Collectivite.DoesNotExist:
+            return ""
 
     @cached_property
     def dernier_event_impactant(self) -> "Event | None":

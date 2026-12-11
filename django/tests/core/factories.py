@@ -275,7 +275,6 @@ class ProcedureFactory(factory.django.DjangoModelFactory):
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-5e1baf8d6f09"),
             collectivite_porteuse__for_snapshot=True,
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            name="Élaboration du PLU de Nantes",
             project__for_snapshot=True,
         )
 
