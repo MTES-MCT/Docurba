@@ -63,12 +63,12 @@ class Command(BaseCommand):
         writer.writeheader()
 
         total_inconsistent_procedures_count = 0
-        yesterday = (timezone.now() - timedelta(days=1)).day
+        yesterday = (timezone.now() - timedelta(days=1)).date()
         procedures_qs = Procedure.objects.defer(None)
         if yesterday_only:
             procedures_qs = procedures_qs.filter(
-                models.Q(created_at__day=yesterday)
-                | models.Q(last_updated_at__day=yesterday)
+                models.Q(created_at__date=yesterday.isoformat())
+                | models.Q(last_updated_at__date=yesterday.isoformat())
             )
         procedures_pks = procedures_qs.values_list("pk", flat=True)
 
