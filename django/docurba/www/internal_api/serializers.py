@@ -514,7 +514,10 @@ class ProcedureSerializer(serializers.ModelSerializer):
         required=False,
     )
     topicsList = serializers.ListField(
-        write_only=True, child=serializers.CharField(), allow_empty=True
+        required=False,
+        write_only=True,
+        child=serializers.CharField(),
+        allow_empty=True,
     )
     otherTopicComment = serializers.CharField(
         required=False, allow_blank=True, write_only=True
@@ -600,8 +603,8 @@ class ProcedureSerializer(serializers.ModelSerializer):
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username
         # Remove these keys from `validated_data` because they are not Procedure attributes.
-        topics_list = validated_data.pop("topicsList")
-        other_topic_comment = validated_data.pop("otherTopicComment")
+        topics_list = validated_data.pop("topicsList", None)
+        other_topic_comment = validated_data.pop("otherTopicComment", None)
         if validated_data["type"] in ProcedureType.principal():
             doc_type = validated_data.pop("doc_type")
             collectivite_code = validated_data.pop("collectiviteCode")
@@ -658,7 +661,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 "collectivite_porteuse": principal_procedure.collectivite_porteuse,
                 "testing": True,
                 "owner_id": owner_id,
-                "name_complement": validated_data.get("name_complement"),
+                "name_complement": validated_data.get("name_complement", ""),
                 "numero": validated_data.get("numero", ""),
             }
 
@@ -709,19 +712,21 @@ class ProcedureSerializer(serializers.ModelSerializer):
         instance.project_id = project.pk
 
         # Topics
-        topics_by_name = {
-            topic["name"]: topic["id"] for topic in Topic.objects.values("name", "id")
-        }
+        if topics_list:
+            topics_by_name = {
+                topic["name"]: topic["id"]
+                for topic in Topic.objects.values("name", "id")
+            }
 
-        procedure_topics = [
-            ProcedureTopic(
-                procedure_id=instance.pk,
-                topic_id=topics_by_name[topic],
-                comment=other_topic_comment if topic == "other" else "",
-            )
-            for topic in topics_list
-        ]
-        ProcedureTopic.objects.bulk_create(procedure_topics)
+            procedure_topics = [
+                ProcedureTopic(
+                    procedure_id=instance.pk,
+                    topic_id=topics_by_name[topic],
+                    comment=other_topic_comment if topic == "other" else "",
+                )
+                for topic in topics_list
+            ]
+            ProcedureTopic.objects.bulk_create(procedure_topics)
 
         # Invitations
         user_email = self.context["request"].user.email
@@ -772,7 +777,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
 
     def validate(self, data: dict) -> dict:
         error_msg = None
-        if len(data["perimetreCodes"]) == 1 and data["doc_type"] in [
+        if len(data.get("perimetreCodes", [])) == 1 and data["doc_type"] in [
             "PLUi",
             "PLUiH",
             "PLUiM",
@@ -781,7 +786,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
         ]:
             error_msg = f"{data['doc_type']} is an intermunicipality document but only one town has been selected."
 
-        if len(data["perimetreCodes"]) > 1 and data["doc_type"] in [
+        if len(data.get("perimetreCodes", [])) > 1 and data["doc_type"] in [
             "CC",
             "PLU",
         ]:
