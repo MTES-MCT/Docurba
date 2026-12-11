@@ -1088,6 +1088,7 @@ class TestProcedureDenormalizedFields:
             cached_perimetre=communes,
             collectivite_porteuse=collectivite_porteuse,
         )
+        procedure.name = procedure.dynamic_name
         assert procedure.has_inconsistent_denormalized_fields() is True
         procedure = ProcedureFactory.build(
             base_doc_type=core_enums.BaseDocumentType.PLU,
@@ -1100,7 +1101,14 @@ class TestProcedureDenormalizedFields:
             ],
             departements=["30"],
         )
+        procedure.name = procedure.dynamic_name
         assert procedure.has_inconsistent_denormalized_fields() is False
+        # name
+        procedure = ProcedureFactory.build(
+            for_snapshot=True,
+            name="",
+        )
+        assert procedure.has_inconsistent_denormalized_fields() is True
 
     def test_update_denormalized_fields__doc_type(self) -> None:
         communes = [
@@ -1184,6 +1192,15 @@ class TestProcedureDenormalizedFields:
         procedure = core_models.Procedure.objects.get(pk=procedure.pk)
         assert procedure.current_perimetre == expected_current_perimetre
         assert procedure.departements == expected_departements
+
+    def test_update_on_save__name(self) -> None:
+        procedure = ProcedureFactory.build(for_snapshot=True, name="", project=None)
+        procedure.save()
+        procedure.refresh_from_db()
+        assert (
+            procedure.name
+            == "Élaboration 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
 
 
 class TestProcedureDates:
