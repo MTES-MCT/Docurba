@@ -1851,6 +1851,86 @@ class TestProcedureCreation:
         )
         assert core_models.Procedure.objects.count() == 0
 
+    def test_principal_procedure_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        perimetre_insee_codes = [commune.code_insee for commune in perimetre]
+        data = self._default_post_data(
+            collectivite=collectivite, perimetre=perimetre_insee_codes
+        ) | {
+            "customZoneName": "de la terre d'Argence",
+            "docType": core_enums.BaseDocumentType.SCOT,
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 201
+        assert response.json()["zoneName"] == "de la terre d'Argence"
+        assert response.json()["name"] == "Abrogation 1 SCOT de la terre d'Argence"
+        procedure = core_models.Procedure.objects.first()
+        assert procedure.custom_zone_name == "de la terre d'Argence"
+
+    def test_secondary_procedure_custom_zone_name(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        principal_procedure = core_factories.ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=perimetre,
+            for_snapshot=True,
+            custom_zone_name="de la terre d'Argence",
+        )
+
+        data = {
+            "number": "3",
+            "type": core_enums.ProcedureType.MISE_A_JOUR,
+            "parentId": str(principal_procedure.pk),
+            "customZoneName": "un autre nom de zone",
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 201
+        assert response.json()["zoneName"] == "de la terre d'Argence"
+        assert response.json()["name"] == "Mise à jour 3 SCOT de la terre d'Argence"
+        procedure = core_models.Procedure.objects.get(parente=principal_procedure.pk)
+        assert procedure.custom_zone_name == "de la terre d'Argence"
+
+    def test_custom_zone_name__validation_error(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, perimetre, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        data = self._default_post_data(
+            collectivite=collectivite, perimetre=[perimetre[0].code_insee]
+        ) | {
+            "customZoneName": "de la terre d'Argence",
+            "docType": core_enums.TypeDocument.CC,
+        }
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.post(self.url, data=data)
+        assert response.status_code == 400
+        assert core_models.Procedure.objects.count() == 0
+        assert (
+            response.json()["non_field_errors"][0]
+            == "Custom zone names are allowed only for SCOT procedures."
+        )
+
     @pytest.mark.parametrize(
         ("doc_types", "nb_communes_in_perimetre", "expected_error_message"),
         [

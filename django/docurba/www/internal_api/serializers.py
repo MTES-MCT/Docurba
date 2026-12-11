@@ -525,6 +525,12 @@ class ProcedureSerializer(serializers.ModelSerializer):
     nameComplement = serializers.CharField(
         required=False, allow_blank=True, write_only=True, source="name_complement"
     )
+    customZoneName = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        source="custom_zone_name",
+    )
     # Both
     parentId = serializers.UUIDField(
         source="parente_id", required=False, allow_null=True
@@ -569,6 +575,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "topicsList",
             "otherTopicComment",
             "nameComplement",
+            "customZoneName",
         ]
         fields = [
             *read_only_fields,
@@ -663,6 +670,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 "owner_id": owner_id,
                 "name_complement": validated_data.get("name_complement", ""),
                 "numero": validated_data.get("numero", ""),
+                "custom_zone_name": principal_procedure.custom_zone_name,
             }
 
         instance = super().create(validated_data=instance_data)
@@ -806,14 +814,15 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "perimetreCodes",
             "doc_type",
         ]
-        if not data.get("parente_id") and not all(
-            field in data for field in principal_procedure_required_fields
-        ):
-            raise serializers.ValidationError(
-                (
-                    f"Missing principal procedure required field. Mandatory fields are: {principal_procedure_required_fields}",
-                ),
-            )
+        if not data.get("parente_id"):
+            if not all(field in data for field in principal_procedure_required_fields):
+                error_msg = serializers.ValidationError(
+                    (
+                        f"Missing principal procedure required field. Mandatory fields are: {principal_procedure_required_fields}",
+                    ),
+                )
+            if data.get("custom_zone_name") and data["doc_type"] != TypeDocument.SCOT:
+                error_msg = "Custom zone names are allowed only for SCOT procedures."
 
         if error_msg:
             raise serializers.ValidationError(error_msg)
