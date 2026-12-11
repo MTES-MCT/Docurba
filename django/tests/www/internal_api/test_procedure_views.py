@@ -1127,6 +1127,7 @@ class TestProcedureCreation:
         + 1  # for computing procedure.doc_type for procedure.dynamic_doc_type
         + 1  # check invitation does not exist
         + 1  # to create in projects_sharing
+        + 1  # collectivite name
         + 1  # to save the instance again
         + 7  # to serialize the result
     )

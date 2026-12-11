@@ -64,10 +64,12 @@ class TestPopulateProcedureCustomZoneName:
         expected_name_complement: str,
         capsys: pytest.LogCaptureFixture,
     ) -> None:
-        procedure = ProcedureFactory(
+        procedure = ProcedureFactory.build(
             base_doc_type=core_enums.BaseDocumentType.SCOT,
+            project=None,
             **procedure_kwargs,
         )
+        procedure.save(update_denormalized_fields=False)
         call_command("populate_procedure_custom_zone_name", wet_run=True)
         output = capsys.readouterr()
 

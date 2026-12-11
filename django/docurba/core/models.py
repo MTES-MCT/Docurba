@@ -343,6 +343,7 @@ class Procedure(models.Model):
         "dynamic_doc_type": "doc_type",
         "dynamic_departements": "departements",
         "dynamic_current_perimetre": "current_perimetre",
+        "dynamic_name": "name",
     }
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     test = models.BooleanField(db_default=False)
@@ -716,7 +717,13 @@ class Procedure(models.Model):
                 ]
                 if len(communes_deleguees_opposables) == 1:
                     return communes_deleguees_opposables[0].nom
-        return self.collectivite_porteuse.nom if self.collectivite_porteuse else ""
+
+        # Until we are sure every collectivite_porteuse_id
+        # exists in the Collectivite table.
+        try:
+            return self.collectivite_porteuse.nom if self.collectivite_porteuse else ""
+        except Collectivite.DoesNotExist:
+            return ""
 
     @cached_property
     def dernier_event_impactant(self) -> "Event | None":

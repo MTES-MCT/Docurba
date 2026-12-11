@@ -26,15 +26,13 @@ class TestProcessDenormalizedProcedureFields:
         now = timezone.now()
         yesterday = now - timedelta(days=1)
         params = {"created_at": yesterday} | params
-        # Skip the save
-        [procedure] = Procedure.objects.bulk_create(
-            Procedure(
-                base_doc_type=core_enums.BaseDocumentType.PLU,
-                vaut_PDM=True,
-                **params,
-            )
-            for _ in range(1)
+        procedure = ProcedureFactory.build(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            vaut_PDM=True,
+            project=None,
+            **params,
         )
+        procedure.save(update_denormalized_fields=False)
         # Because of some denormalized fields in CommuneProcedure,
         # we can't do procedure.perimetre.add(*communes)
         for commune in communes:
@@ -52,9 +50,7 @@ class TestProcessDenormalizedProcedureFields:
         output = capsys.readouterr()
 
         # No procedure to update
-        expected_csv = (
-            "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements\n"
-        )
+        expected_csv = "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements;dynamic_name;name\n"
         assert expected_csv == output.out
         assert caplog.messages[-1] == "0 inconsistent procedures"
 
@@ -75,9 +71,11 @@ class TestProcessDenormalizedProcedureFields:
         expected_csv = {
             "procedure_id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
             "dynamic_doc_type": "PLUiM",
-            "doc_type": "",
+            "doc_type": "PLU",
             "dynamic_departements": "['30']",
             "departements": "",
+            "dynamic_name": "Élaboration 1 PLUiM",
+            "name": "",
         }
 
         # Check by default.
@@ -90,7 +88,7 @@ class TestProcessDenormalizedProcedureFields:
         assert first_line == expected_csv
 
         procedure = Procedure.objects.get(pk="fb48c069-33c6-4ed2-9db3-054e99ea7981")
-        assert procedure.doc_type is None
+        assert procedure.doc_type != procedure.dynamic_doc_type
 
         assert caplog.messages[-1] == "1 inconsistent procedures"
 
@@ -105,7 +103,7 @@ class TestProcessDenormalizedProcedureFields:
         assert caplog.messages[-1] == "1 inconsistent procedures"
 
         procedure = Procedure.objects.get(pk="fb48c069-33c6-4ed2-9db3-054e99ea7981")
-        assert procedure.doc_type == core_enums.TypeDocument.PLUIM
+        assert procedure.doc_type == procedure.dynamic_doc_type
 
     def test_assert_num_queries(
         self, django_assert_num_queries: DjangoAssertNumQueries
@@ -233,3 +231,53 @@ class TestProcessDenormalizedProcedureFields:
         call_command("process_denormalized_procedure_fields", yesterday_only=True)
         assert caplog.messages[-1] == "0 inconsistent procedures"
         procedure.delete()
+
+    def test_inconsistent_name(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+    ) -> None:
+        procedure = ProcedureFactory.build(
+            id="fb48c069-33c6-4ed2-9db3-054e99ea7981",
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            doc_type=core_enums.BaseDocumentType.PLU,
+            project=None,
+            name="",
+        )
+        procedure.save(update_denormalized_fields=False)
+        expected_csv = {
+            "procedure_id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
+            "dynamic_doc_type": "PLU",
+            "doc_type": "PLU",
+            "dynamic_departements": "",
+            "departements": "",
+            "dynamic_name": "Élaboration 1 PLU",
+            "name": "",
+        }
+
+        # Check by default.
+        call_command("process_denormalized_procedure_fields")
+        output = capsys.readouterr()
+
+        reader = csv.DictReader(StringIO(output.out), delimiter=";")
+        first_line = next(reader)
+        assert reader.line_num == 2
+        assert first_line == expected_csv
+
+        procedure = Procedure.objects.get(pk="fb48c069-33c6-4ed2-9db3-054e99ea7981")
+        assert procedure.name == ""
+
+        assert caplog.messages[-1] == "1 inconsistent procedures"
+
+        # Update mode
+        call_command("process_denormalized_procedure_fields", mode="update")
+        output = capsys.readouterr()
+
+        reader = csv.DictReader(StringIO(output.out), delimiter=";")
+        first_line = next(reader)
+        assert reader.line_num == 2
+        assert first_line == expected_csv
+        assert caplog.messages[-1] == "1 inconsistent procedures"
+
+        procedure = Procedure.objects.get(pk="fb48c069-33c6-4ed2-9db3-054e99ea7981")
+        assert procedure.name == "Élaboration 1 PLU"
