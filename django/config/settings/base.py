@@ -84,8 +84,11 @@ DATABASES = {
             "DATABASE_URL",
             default="postgresql://postgres:postgres@127.0.0.1:54322/postgres",
         ),
-        "CONN_MAX_AGE": env.int("CONN_MAX_AGE", 0),
+        "CONN_MAX_AGE": 0,
         "CONN_HEALTH_CHECK": True,
+        "OPTIONS": {
+            "pool": True,
+        },
     }
 }
 
