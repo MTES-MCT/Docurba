@@ -452,7 +452,11 @@ class ProcedureNameSerializer(serializers.ModelSerializer):
                 vaut_PDM=vaut_PDM,
                 **self.validated_data,
             )
-        return {"name": instance.dynamic_name}
+        return {
+            "name": instance.dynamic_name,
+            "shortName": instance.short_name,
+            "shortNameWithZoneName": instance.short_name_with_zone_name,
+        }
 
 
 class ProcedureSerializer(serializers.ModelSerializer):

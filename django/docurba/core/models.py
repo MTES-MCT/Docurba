@@ -673,14 +673,34 @@ class Procedure(models.Model):
         return sorted({commune.departement.code_insee for commune in self._perimetre})
 
     @property
-    def dynamic_name(self) -> str:
+    def short_name(self) -> str:
         return " ".join(
             part
             for part in [
                 self.type,
                 self.numero or "",
                 self.dynamic_doc_type,
+            ]
+            if part
+        )
+
+    @property
+    def short_name_with_zone_name(self) -> str:
+        return " ".join(
+            part
+            for part in [
+                self.short_name,
                 self.zone_name,
+            ]
+            if part
+        )
+
+    @property
+    def dynamic_name(self) -> str:
+        return " ".join(
+            part
+            for part in [
+                self.short_name_with_zone_name,
                 f"- {self.name_complement}" if self.name_complement else "",
             ]
             if part
