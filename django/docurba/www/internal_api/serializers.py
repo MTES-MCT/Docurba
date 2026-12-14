@@ -472,6 +472,15 @@ class ProcedureSerializer(serializers.ModelSerializer):
     LastUpdatedAt = serializers.DateTimeField(
         read_only=True, required=False, allow_null=True, source="last_updated_at"
     )
+    lastEvent = ProcedureEventSerializer(
+        read_only=True, required=False, allow_null=True, source="last_event"
+    )
+    lastImpactfulEvent = ProcedureEventSerializer(
+        read_only=True,
+        required=False,
+        allow_null=True,
+        source="last_impactful_event",
+    )
     approvalDate = serializers.DateTimeField(
         read_only=True, source="date_approbation", allow_null=True
     )
@@ -533,6 +542,9 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "comment",
             "createdAt",
             "LastUpdatedAt",
+            # Events
+            "lastEvent",
+            "lastImpactfulEvent",
             # Dates
             "approvalDate",
             "prescriptionDate",
@@ -563,23 +575,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 other_comment = topic_through.comment
 
         return other_comment
-
-    def to_representation(self, value: str) -> dict:
-        result = super().to_representation(value)
-
-        last_event = value.last_event()
-        last_impactful_event = value.last_impactful_event()
-
-        result["lastEvent"] = (
-            ProcedureEventSerializer(instance=last_event).data if last_event else None
-        )
-        result["lastImpactfulEvent"] = (
-            ProcedureEventSerializer(instance=last_impactful_event).data
-            if last_impactful_event
-            else None
-        )
-
-        return result
 
     def create(self, validated_data: dict) -> Procedure:
         owner_id = self.context["request"].user.username
