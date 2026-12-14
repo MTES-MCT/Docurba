@@ -385,49 +385,49 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
         return response
 
 
-def queryset_procedures(date_pivot: datetime) -> models.QuerySet:
-    return (
-        Procedure.objects.exclude_archived()
-        .filter_principale()
-        .filter(
-            doc_type="SCOT",
-        )
-        .with_date_pivot(date_pivot)
-        .prefetch_related(
-            models.Prefetch("event_set", queryset_events()),
-        )
-    )
-
-
-def queryset_portant_scot(date_pivot: datetime) -> models.QuerySet:
-    return (
-        Collectivite.objects.distinct()
-        .filter(
-            procedure__base_doc_type=BaseDocumentType.SCOT,
-            procedure__parente=None,
-            procedure__archived=False,
-        )
-        .select_related("departement__region")
-        .prefetch_related(
-            models.Prefetch(
-                "procedure_set",
-                queryset_procedures(date_pivot)
-                .annotate(**CONCATENATED_TOPICS_AGGS)
-                .order_by("created_at"),
-            ),
-            models.Prefetch(
-                "procedure_set__perimetre",
-                Commune.objects.select_related(
-                    "departement__region",
-                ).prefetch_related(
-                    models.Prefetch("procedures", queryset_procedures(date_pivot))
-                ),
-            ),
-        )
-    )
-
-
 class ScotsView(PublicAPIView, generics.GenericAPIView):
+    def queryset_procedures(self, date_pivot: datetime) -> models.QuerySet:
+        return (
+            Procedure.objects.exclude_archived()
+            .filter_principale()
+            .filter(
+                doc_type="SCOT",
+            )
+            .with_date_pivot(date_pivot)
+            .prefetch_related(
+                models.Prefetch("event_set", queryset_events()),
+            )
+        )
+
+    def queryset_portant_scot(self, date_pivot: datetime) -> models.QuerySet:
+        return (
+            Collectivite.objects.distinct()
+            .filter(
+                procedure__base_doc_type=BaseDocumentType.SCOT,
+                procedure__parente=None,
+                procedure__archived=False,
+            )
+            .select_related("departement__region")
+            .prefetch_related(
+                models.Prefetch(
+                    "procedure_set",
+                    self.queryset_procedures(date_pivot)
+                    .annotate(**CONCATENATED_TOPICS_AGGS)
+                    .order_by("created_at"),
+                ),
+                models.Prefetch(
+                    "procedure_set__perimetre",
+                    Commune.objects.select_related(
+                        "departement__region",
+                    ).prefetch_related(
+                        models.Prefetch(
+                            "procedures", self.queryset_procedures(date_pivot)
+                        )
+                    ),
+                ),
+            )
+        )
+
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
             date_pivot = _date_pivot(request)
@@ -436,7 +436,7 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                 "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
             )
 
-        collectivites = queryset_portant_scot(date_pivot).order_by(
+        collectivites = self.queryset_portant_scot(date_pivot).order_by(
             "code_insee", "siren"
         )
 
