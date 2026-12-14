@@ -328,4 +328,11 @@ class ProcedureComputeName(PublicAPIView, generics.GenericAPIView):
         serializer = core_serializers.ProcedureNameSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         data = serializer.data
-        return Response({"name": data["name"]}, status=status.HTTP_200_OK)
+        return Response(
+            {
+                "name": data["name"],
+                "shortName": data["shortName"],
+                "shortNameWithZoneName": data["shortNameWithZoneName"],
+            },
+            status=status.HTTP_200_OK,
+        )

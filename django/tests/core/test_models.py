@@ -557,6 +557,29 @@ class TestProcedure:
             == "Elaboration 1 PLUiS Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
+    def test_short_name(self) -> None:
+        procedure = ProcedureFactory(
+            type=core_enums.ProcedureType.REVISION,
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse__for_snapshot=True,
+            numero="5",
+            name_complement="complément de nom",
+        )
+        assert procedure.short_name == "Révision 5 PLU"
+
+    def test_short_name_with_zone_name(self) -> None:
+        procedure = ProcedureFactory(
+            type=core_enums.ProcedureType.REVISION,
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse__for_snapshot=True,
+            numero="5",
+            name_complement="complément du nom",
+        )
+        assert (
+            procedure.short_name_with_zone_name
+            == "Révision 5 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
+
     @pytest.mark.django_db
     def test_zone_name(self, django_assert_num_queries: DjangoAssertNumQueries) -> None:
         collectivite_porteuse = CollectiviteFactory(
