@@ -5,7 +5,12 @@ from django.http import HttpRequest
 from rest_framework import authentication, exceptions
 from supabase import Client
 from supabase.httpx import create_client
-from supabase_auth.errors import AuthApiError, AuthSessionMissingError, UserDoesntExist
+from supabase_auth.errors import (
+    AuthApiError,
+    AuthSessionMissingError,
+    AuthUnknownError,
+    UserDoesntExist,
+)
 
 from docurba.users.models import Profile
 
@@ -39,6 +44,7 @@ class SupabaseAuthentication(authentication.BaseAuthentication):
             ObjectDoesNotExist,
             AuthSessionMissingError,
             UserDoesntExist,
+            AuthUnknownError,
         ) as exc:
             raise exceptions.AuthenticationFailed from exc
 
