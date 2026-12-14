@@ -1,7 +1,5 @@
 name: ⏰ Désactivation des apps démo
 on:
-  schedule:
-    - cron: '0 19 * * *' # Every day at 19h00 UTC
   workflow_dispatch:
 
 
