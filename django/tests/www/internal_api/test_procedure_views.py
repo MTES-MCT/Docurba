@@ -778,6 +778,35 @@ class TestProcedureName:
     def url(self) -> str:
         return reverse("internal_api:procedures-compute-name")
 
+    def test_principal_procedure_name__name_complement(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        commune = core_factories.CommuneFactory(for_snapshot=True)
+
+        query_params = {
+            "type": core_enums.ProcedureType.ELABORATION,
+            "docType": core_enums.TypeDocument.PLU,
+            "perimetreCodes": [
+                commune.code_insee,
+            ],  # procedure creation is on active communes only.
+            "collectiviteCode": commune.code_insee,
+            "nameComplement": "complément de nom",
+        }
+        with (
+            django_assert_num_queries(self.base_queries),
+        ):
+            response = api_client.get(
+                f"{self.url}?{urlencode(query_params, doseq=True)}"
+            )
+        assert response.status_code == 200
+        assert (
+            response.json()["name"] == "Elaboration PLU Beaucaire - complément de nom"
+        )
+        assert response.json()["shortName"] == "Elaboration PLU"
+        assert response.json()["shortNameWithZoneName"] == "Elaboration PLU Beaucaire"
+
     def test_principal_procedure_name__one_town(
         self,
         api_client: APIClient,
@@ -801,6 +830,8 @@ class TestProcedureName:
             )
         assert response.status_code == 200
         assert response.json()["name"] == "Elaboration PLU Beaucaire"
+        assert response.json()["shortName"] == "Elaboration PLU"
+        assert response.json()["shortNameWithZoneName"] == "Elaboration PLU Beaucaire"
 
     def test_principal_procedure_name__comd(
         self,
@@ -865,6 +896,11 @@ class TestProcedureName:
         assert response.status_code == 200
         assert (
             response.json()["name"]
+            == "Elaboration PLUi Syndicat mixte d'équipement de la commune de Beaucaire"
+        )
+        assert response.json()["shortName"] == "Elaboration PLUi"
+        assert (
+            response.json()["shortNameWithZoneName"]
             == "Elaboration PLUi Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
