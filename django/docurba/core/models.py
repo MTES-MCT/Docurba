@@ -1459,7 +1459,8 @@ class Event(models.Model):
         """  # noqa: D205, D400
         if self.is_sudocuh:
             return attachement_id
-        return f"{self.project_id}/{self.id}/{attachement_id}"
+        # Use "null" which is the fallback directory used by nuxt when there is no project_id...
+        return f"{self.project_id or 'null'}/{self.id}/{attachement_id}"
 
     @property
     def is_archived(self) -> bool:
