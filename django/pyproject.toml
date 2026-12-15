@@ -29,7 +29,7 @@ deploy = [
 [dependency-groups]
 dev = [
     "django-browser-reload",
-    "django-debug-toolbar<9",
+    "django-debug-toolbar<10",
     "django-extensions",
     "django-cors-headers",
     "ptpython",
