@@ -93,6 +93,7 @@ class DepartementFactory(factory.django.DjangoModelFactory):
 class CommuneFactory(factory.django.DjangoModelFactory):
     class Params:
         for_snapshot = factory.Trait(
+            id=uuid.UUID("fb48c069-33c6-4ed2-9db3-054e99ea7981"),
             code_insee="30032",
             type=core_enums.CommuneType.COM,
             nom="Beaucaire",
@@ -102,7 +103,6 @@ class CommuneFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = core_models.Commune
 
-    id = factory.LazyAttribute(lambda o: f"{o.code_insee_unique}_{o.type}")
     code_insee = factory.fuzzy.FuzzyChoice(COMMUNES.keys())
     code_insee_unique = factory.SelfAttribute("code_insee")
     type = core_enums.CommuneType.COM  # Don't mess with COMD and COMA
@@ -130,9 +130,9 @@ class CollectiviteFactory(factory.django.DjangoModelFactory):
             type=core_enums.TypeCollectivite.SMO,
             nom="Syndicat mixte d'équipement de la commune de Beaucaire",
             departement__for_snapshot=True,
+            id=uuid.UUID("fb48c069-33c6-4ed2-0000-054e99ea7981"),
         )
 
-    id = factory.LazyAttribute(lambda o: f"{o.code_insee_unique}_{o.type}")
     code_insee_unique = factory.LazyAttribute(lambda o: f"{o.siren}")
     # NOTE(cms): don't add a code_insee attribute because we don't have
     # communes as collectivite for the moment.
@@ -183,13 +183,39 @@ class CollectiviteFactory(factory.django.DjangoModelFactory):
                 departement__code_insee="30",
                 nom="CC Beaucaire Terre d'Argence",
                 siren="243000585",
+                id="fb48c069-33c6-4ed2-8888-054e99ea7981",
             )
             communes_attrs = (
-                (core_enums.TypeCollectivite.COM, "Beaucaire", "30032"),
-                (core_enums.TypeCollectivite.COM, "Bellegarde", "30034"),
-                (core_enums.TypeCollectivite.COM, "Fourques", "30117"),
-                (core_enums.TypeCollectivite.COM, "Jonquières-Saint-Vincent", "30135"),
-                (core_enums.TypeCollectivite.COM, "Vallabrègues", "30336"),
+                (
+                    core_enums.TypeCollectivite.COM,
+                    "Beaucaire",
+                    "30032",
+                    "fb48c069-33c6-4ed2-9999-054e99ea7981",
+                ),
+                (
+                    core_enums.TypeCollectivite.COM,
+                    "Bellegarde",
+                    "30034",
+                    "fb48c069-33c6-1111-9db3-054e99ea7981",
+                ),
+                (
+                    core_enums.TypeCollectivite.COM,
+                    "Fourques",
+                    "30117",
+                    "fb48c069-33c6-2222-9db3-054e99ea7981",
+                ),
+                (
+                    core_enums.TypeCollectivite.COM,
+                    "Jonquières-Saint-Vincent",
+                    "30135",
+                    "fb48c069-33c6-3333-9db3-054e99ea7981",
+                ),
+                (
+                    core_enums.TypeCollectivite.COM,
+                    "Vallabrègues",
+                    "30336",
+                    "fb48c069-33c6-4444-9db3-054e99ea7981",
+                ),
             )
             for attr in communes_attrs:
                 grand_child = CommuneFactory(
@@ -197,6 +223,7 @@ class CollectiviteFactory(factory.django.DjangoModelFactory):
                     departement__code_insee="30",
                     nom=attr[1],
                     code_insee=attr[2],
+                    id=attr[3],
                 )
                 grand_children.append(grand_child)
         else:
