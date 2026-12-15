@@ -27,7 +27,7 @@
           <v-list v-else>
             <v-list-item v-for="file in displayedFiles" :key="file.id">
               <v-list-item-title>{{ file.name }}</v-list-item-title>
-              <v-list-item-action class="mr-2">
+              <v-list-item-action v-if="file.path" class="mr-2">
                 <v-btn
                   color="primary"
                   :lodaing="dowloading.includes(file.id)"

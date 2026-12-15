@@ -230,7 +230,14 @@ export default {
           }
           savedEvent = await this.$djangoApi.post('/api-internes/evenements/', payload)
         }
-        this.attachements = savedEvent.attachements
+
+        // Update this.attachements with path returned from savedEvent, keeping state
+        for (const savedAttachement of savedEvent.attachements) {
+          const attachement = this.attachements.find(a => a.id === savedAttachement.id)
+          if (attachement) {
+            attachement.path = savedAttachement.path
+          }
+        }
         await this.saveAttachements()
 
         if (this.overrideHuwartField) {
