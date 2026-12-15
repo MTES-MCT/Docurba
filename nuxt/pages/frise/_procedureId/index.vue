@@ -5,6 +5,7 @@
     </h1>
   </v-container>
   <v-container v-else>
+    <FriseMessageBanner />
     <v-row v-if="collectivite">
       <v-col cols="12" class="pb-0 mt-6">
         <nuxt-link :to="backToCollectivite" class="text-decoration-none d-flex align-center">
