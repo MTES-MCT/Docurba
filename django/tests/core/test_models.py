@@ -2376,6 +2376,15 @@ class TestEvent:
             == "fabb1e16-9438-46b7-a5c9-e44a2a45b1db"
         )
 
+        e = EventFactory(
+            from_sudocuh=None,
+            procedure__project=None,
+        )
+        assert (
+            e.get_attachement_path("fabb1e16-9438-46b7-a5c9-e44a2a45b1db")
+            == f"null/{e.id}/fabb1e16-9438-46b7-a5c9-e44a2a45b1db"
+        )
+
     def test_is_system(self, use_system_profiles) -> None:  # noqa: ANN001, ARG002
         assert EventFactory.build(
             profile=ProfileFactory.build(user__id=settings.SYSTEM_PROFILE_IDS[0])
