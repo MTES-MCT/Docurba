@@ -326,6 +326,7 @@ class ProcedureAdmin(admin.ModelAdmin):
     list_filter = (
         ("parente", admin.EmptyFieldListFilter),
         ("name", admin.EmptyFieldListFilter),
+        ("name_complement", admin.EmptyFieldListFilter),
         "doc_type",
         "type",
         "vaut_PDM",
@@ -336,6 +337,10 @@ class ProcedureAdmin(admin.ModelAdmin):
         TopicsFilter,
     )
     inlines = [ProcedurePerimetreInline, EventsInline, TopicsInline]
+    list_editable = (
+        "name_complement",
+        "numero",
+    )
     list_display = (
         "id",
         "__str__",
@@ -343,9 +348,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         "last_updated_at",
         "django_status",
         "events",
-        "vaut_PDM",
-        "vaut_SCoT",
-        "vaut_PLH",
+        *list_editable,
     )
     search_fields = (
         "pk",
