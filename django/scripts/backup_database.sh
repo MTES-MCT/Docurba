@@ -139,7 +139,7 @@ ${HOME}/bin/pg_dump \
   --table core_region \
   --table core_topic \
   --table doc_frise_events \
-  --table etapes_versements \
+  --table etapes_versement \
   --table pac_sections \
   --table pac_sections_data \
   --table prescriptions \
