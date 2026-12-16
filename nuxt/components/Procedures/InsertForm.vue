@@ -1,6 +1,7 @@
 <template>
   <VGlobalLoader v-if="!isLoaded" />
   <validation-observer v-else-if="(procedureCategory === 'principale' || (procedureCategory === 'secondaire' && proceduresParents && proceduresParents.length > 0))" :ref="`observerAddProcedure-${procedureCategory}`" v-slot="{ handleSubmit, invalid }">
+    <h4 class="text-h4">Informations sur la procédure</h4>
     <form @submit.prevent="handleSubmit(createProcedure)">
       <v-container class="pa-0">
         <v-row>
@@ -40,31 +41,6 @@
                 {{ icons.mdiOpenInNew }}
               </v-icon>
             </p>
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col cols="6" class="pt-0 pb-2">
-            <v-select
-              v-model="topics"
-              :hide-details="topicOtherCommentSelected"
-              filled
-              multiple
-              label="Objet de la procédure"
-              return-object
-              :items="topicsItems"
-            />
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col v-if="topicOtherCommentSelected" cols="6" class="pt-0 pb-2">
-            <validation-provider v-slot="{ errors }" name="Details de la procédure" rules="required">
-              <v-textarea
-                v-model="topicOtherComment"
-                :error-messages="errors"
-                filled
-                label="Description de l’objet de la procédure"
-              />
-            </validation-provider>
           </v-col>
         </v-row>
         <v-row>
@@ -121,34 +97,28 @@
           </v-col>
         </v-row>
         <v-row>
-          <v-col cols="12">
-            <div class="mb-2">
-              Nom de la procédure
-            </div>
-            <v-alert v-show="postfixSectoriel" outlined type="info">
-              Précisez le titre de votre document sectoriel afin de l’identifier plus facilement dans Docurba.
-            </v-alert>
-            <div class="d-flex">
-              <v-text-field
-                :value="baseName"
-                background-color="white"
-                :error-messages="baseNameErrors"
-                outlined
-                class="rounded-r-0 "
-                readonly
-              />
-              <v-text-field
-                v-model="nameComplement"
-                hide-details
-                label="Complément (optionnel)"
-                class="rounded-l-0 smaller-input-slot"
-                placeholder="Précisez le titre de la procédure (optionnel)"
+          <v-col cols="6" class="pt-0 pb-2">
+            <v-select
+              v-model="topics"
+              :hide-details="topicOtherCommentSelected"
+              filled
+              multiple
+              label="Objet de la procédure"
+              return-object
+              :items="topicsItems"
+            />
+          </v-col>
+        </v-row>
+        <v-row>
+          <v-col v-if="topicOtherCommentSelected" cols="6" class="pt-0 pb-2">
+            <validation-provider v-slot="{ errors }" name="Details de la procédure" rules="required">
+              <v-textarea
+                v-model="topicOtherComment"
+                :error-messages="errors"
                 filled
+                label="Description de l’objet de la procédure"
               />
-            </div>
-            <div class="caption mt-1">
-              Ce nom n’a pas de valeur légale et sera utilisé pour retrouver vos procédures dans Docurba.
-            </div>
+            </validation-provider>
           </v-col>
         </v-row>
         <DdtPerimeterCheckInput
@@ -174,6 +144,129 @@
             </p>
           </v-col>
         </v-row>
+        <h4 class="text-h4 mt-14 mb-2">Personnaliser le nom de la procédure</h4>
+        <div class="caption">
+          Le nom n’a pas de valeur légale. Le personnaliser vous permet de mieux retrouver vos procédures dans Docurba.
+        </div>
+        <v-divider class="py-3 mt-6" />
+        <v-row>
+          <v-col cols="6">
+            <div class="mb-2 text-h6">
+                1. Type de procédure<span v-if="numberProcedure">, numéro</span>, type de document<span v-if="typeDu !== 'SCOT'">, collectivité</span>
+              </div>
+              <p class="pt-3 indigo--text">
+                <v-icon color="primary">
+                  {{ icons.mdiInformationOutline }}
+                </v-icon>
+                Généré automatiquement à partir des éléments renseignés ci-dessus.
+              </p>
+            </v-col>
+            <v-col cols="6">
+              <template v-if="typeDu === 'SCOT'">
+                {{ baseName }}
+              </template>
+              <template v-else>
+                {{ baseNameWithZoneName }}
+              </template>
+            </v-col>
+          </v-row>
+          <template v-if="typeDu === 'SCOT'">
+            <v-divider class="py-3 mt-6" />
+            <v-row>
+              <v-col cols="6">
+                <div class="mb-2 text-h6">
+                  2. Indiquez la zone
+                </div>
+              <p class="pt-3 indigo--text">
+                <v-icon color="primary">
+                  {{ icons.mdiInformationOutline }}
+                </v-icon>
+                Par défaut, nous proposons celui de la collectivité porteuse.<br>
+                <!-- eslint-disable-next-line no-irregular-whitespace -->
+                Exemple de personnalisation : « BUCOPA » à la place de « SM Bugey côtière plaine de l'Ain ».
+              </p>
+              </v-col>
+              <v-col cols="6">
+                <v-radio-group v-model="zoneName">
+                  <v-radio
+                    :label="collectivite.intitule"
+                    :value="collectivite.intitule"
+                  ></v-radio>
+                  <v-radio
+                    label='Nom de zone personnalisé'
+                    value='custom'
+                  >
+                </v-radio>
+                <v-text-field
+                  v-if="customZoneNameSelected"
+                  v-model="customZoneName"
+                  label="nom de zone"
+                  class="rounded-l-0 smaller-input-slot"
+                  filled
+                />
+                </v-radio-group>
+              </v-col>
+            </v-row>
+          </template>
+          <v-divider class="py-3 mt-6" />
+          <v-row>
+            <v-col cols="6">
+              <div class="mb-2 text-h6">
+                {{ typeDu === 'SCOT' ? '3' : '2' }}. Ajoutez un complément du nom
+              </div>
+              <p class="pt-3 indigo--text">
+                <v-icon color="primary">
+                  {{ icons.mdiInformationOutline }}
+                </v-icon>
+                <span v-show="postfixSectoriel">Précisez le titre de votre document sectoriel afin de l’identifier plus facilement dans Docurba.<br></span>
+                <!-- eslint-disable-next-line no-irregular-whitespace -->
+                Exemple : « Reprise de la modification simplifiée n°1/pré-loi Huwart ».
+              </p>
+            </v-col>
+            <v-col cols="6">
+              <div class="mb-2">Complément du nom (optionnel)</div>
+              <v-text-field
+                v-model="nameComplement"
+                hide-details
+                label="Complément du nom (optionnel)"
+                class="rounded-l-0 smaller-input-slot"
+                placeholder="Précisez le titre de la procédure (optionnel)"
+                filled
+                />
+            </v-col>
+          </v-row>
+          <v-divider class="py-3 mt-6 mb-3" />
+          <v-row>
+            <v-col cols="6" class="mb-0 pb-0">
+              <v-alert
+                dense
+                outlined
+                color="purple"
+                class="mb-0"
+              >
+                <!-- eslint-disable-next-line no-irregular-whitespace -->
+                Comment s’affichera le nom dans Docurba :
+              </v-alert>
+            </v-col>
+            <v-col cols="12" class="mt-0 pt-0">
+              <v-alert
+                dense
+                text
+                color="purple"
+                v-if="completeName"
+              >
+                {{ completeName }}
+              </v-alert>
+              <v-alert
+                dense
+                text
+                color="purple"
+                v-if="baseNameErrors > 0"
+              >
+                {{ baseNameErrors }}
+              </v-alert>
+            </v-col>
+          </v-row>
         <v-row>
           <v-col cols="12" class="d-flex mt-8">
             <v-btn
@@ -224,6 +317,10 @@ export default {
   data () {
     return {
       baseName: '',
+      baseNameWithZoneName: '',
+      completeName: '',
+      zoneName: '',
+      customZoneName: '',
       baseNameErrors: [],
       loaded: false,
       loadingSave: false,
@@ -345,6 +442,9 @@ export default {
     },
     topicOtherCommentSelected () {
       return this.topics.some(e => e.text === 'Autre')
+    },
+    customZoneNameSelected () {
+      return this.zoneName === 'custom'
     }
   },
   watch: {
@@ -388,6 +488,15 @@ export default {
     },
     typeProcedure () {
       this.updateBaseName()
+    },
+    nameComplement () {
+      this.updateBaseName()
+    },
+    zoneName () {
+      this.updateBaseName()
+    },
+    customZoneName () {
+      this.updateBaseName()
     }
   },
   async mounted () {
@@ -402,6 +511,7 @@ export default {
 
       this.perimetre = this.collectivite.type === 'COM' ? [this.collectivite.code] : this.communes.map(e => e.code)
       this.loaded = true
+      this.zoneName = this.collectivite.intitule
     } catch (error) {
       // eslint-disable-next-line no-console
       console.log(error)
@@ -449,15 +559,15 @@ export default {
           topicsList: this.topics.map(e => e.value),
           otherTopicComment: this.topicOtherComment,
           parentId: this.procedureParent,
-          type: this.typeProcedure
+          type: this.typeProcedure,
+          customZoneName: this.customZoneNameSelected ? this.customZoneName : ''
         })
-        // TODO: ask Etienne to handle 400 errors when the API returns validation errors.
         const procedureId = responseData.id
 
         this.$analytics({
           category: 'procedures',
           name: 'create_procedure',
-          value: (this.baseName + ' ' + this.nameComplement).trim()
+          value: (this.completeName).trim()
         })
 
         this.$router.push(`/frise/${procedureId}/invite`)
@@ -496,7 +606,9 @@ export default {
             ? this.procedureParentObj.perimetre.map(({ code }) => code)
             : this.perimetre
         ) ?? [],
-        type: this.typeProcedure
+        type: this.typeProcedure,
+        nameComplement: this.nameComplement,
+        customZoneName: this.customZoneNameSelected ? this.customZoneName : ''
       }
 
       if (
@@ -506,16 +618,23 @@ export default {
         params.type
       ) {
         try {
-          this.baseName = (await this.$djangoApi.get(
+          const results = (await this.$djangoApi.get(
             '/api-internes/procedures/compute-name',
             params
-          )).name
+          ))
+          this.baseName = results.shortName
+          this.baseNameWithZoneName = results.shortNameWithZoneName
+          this.completeName = results.name
         } catch {
           this.baseName = ''
+          this.baseNameWithZoneName = ''
+          this.completeName = ''
           this.baseNameErrors = ['Le calcul du nom a échoué']
         }
       } else {
         this.baseName = ''
+        this.baseNameWithZoneName = ''
+        this.completeName = ''
       }
     }
   }
