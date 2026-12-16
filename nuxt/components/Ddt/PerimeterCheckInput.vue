@@ -1,7 +1,7 @@
 <template>
   <v-row>
-    <v-col cols="12" class="mt-4">
-      <p> Périmètre du document d'urbanisme : ({{ perimetre.length }})</p>
+    <v-col cols="12">
+      <p> Communes concernées ({{ perimetre.length }})</p>
       <v-btn
         color="primary"
         class="mr-4"
