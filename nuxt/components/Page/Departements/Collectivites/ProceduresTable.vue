@@ -43,6 +43,7 @@ export default {
       </DUTableCell>
       <DUTableCell>N°</DUTableCell>
       <DUTableCell>Type de DU</DUTableCell>
+      <!-- TODO Étienne: display 'Zone' for SCOT when the Procedure API will be implemented. -->
       <DUTableCell>{{ selection === 'plu' ? 'Commune' : 'Collectivité porteuse' }}</DUTableCell>
       <DUTableCell>Prescrit le</DUTableCell>
       <DUTableCell>Approuvé le</DUTableCell>
@@ -64,10 +65,15 @@ export default {
           </DUTableCell>
           <DUTableCell primary>
             <div>
-              {{ procedure.type }}
-              <template v-if="procedure.nameDetails">
-                <br>
-                <em>{{ procedure.nameDetails }}</em>
+              <template v-if="selection === 'scot'">
+                {{ procedure.name }}
+              </template>
+              <template v-else>
+                {{ procedure.type }}
+                <template v-if="procedure.nameDetails">
+                  <br>
+                  <em>{{ procedure.nameDetails }}</em>
+                </template>
               </template>
             </div>
           </DUTableCell>
@@ -77,6 +83,7 @@ export default {
               {{ procedure.documentType }}
             </DUTag>
           </DUTableCell>
+          <!-- TODO Étienne: use procedure.zoneName instead when the Procedure API will be implemented. -->
           <DUTableCell>{{ procedure.territorialAuthorityName }}</DUTableCell>
           <DUTableCell>{{ procedure.prescriptionDate }}</DUTableCell>
           <DUTableCell>{{ procedure.approvalDate }}</DUTableCell>
