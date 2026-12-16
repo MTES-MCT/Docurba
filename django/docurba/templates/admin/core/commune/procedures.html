@@ -38,7 +38,9 @@
                             <td><p>{{ procedure.statut | default_if_none:"" }}</p></td>
                             <td><p>{{ procedure.date_prescription | default_if_none:"" }}</p></td>
                             <td><p>{{ procedure.date_approbation | default_if_none:"" }}</p></td>
-                            <td><p>{{ procedure.dernier_event_impactant | default_if_none:"" }}</p></td>
+                            <td>
+                                <p>{{ procedure.last_impactful_event | default_if_none:"" }}</p>
+                            </td>
                             <td><p>{% if procedure.archived %}✅{% endif %}</p></td>
                         </tr>
                         {% endfor %}

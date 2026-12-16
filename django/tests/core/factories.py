@@ -312,13 +312,7 @@ class ProcedureFactory(factory.django.DjangoModelFactory):
         if not create or not extracted:
             return
 
-        event_type = extra.pop("type", None) or "Prescription"
-        if extra.get("category"):
-            event_type = core_models.EVENT_TYPE_BY_EVENT_CATEGORY[self.base_doc_type][
-                extra.pop("category")
-            ][0]
-
-        EventFactory(procedure=self, type=event_type, event_type=None, **extra)
+        EventFactory(procedure=self, **extra)
 
     @factory.post_generation
     def with_topics(self, create: bool, extracted: bool, **extra: dict) -> None:  # noqa: FBT001
