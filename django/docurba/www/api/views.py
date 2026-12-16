@@ -1,3 +1,4 @@
+import logging
 from csv import DictWriter
 from datetime import date, datetime
 from urllib.request import Request
@@ -6,7 +7,11 @@ from django.db import models
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from rest_framework import generics
 
-from docurba.core.enums import BaseDocumentType, TypeCollectivite
+from docurba.core.enums import (
+    BaseDocumentType,
+    ProcedureStatusChoices,
+    TypeCollectivite,
+)
 from docurba.core.models import (
     Collectivite,
     Commune,
@@ -15,6 +20,8 @@ from docurba.core.models import (
 )
 from docurba.utils.api.views import PublicAPIView
 from docurba.utils.date import end_of_day
+
+logger = logging.getLogger(__name__)
 
 
 def _date_pivot(request: HttpRequest) -> datetime:
@@ -42,16 +49,12 @@ CONCATENATED_TOPICS_AGGS = {
 
 def queryset_events() -> models.QuerySet:
     return (
-        Event.objects.exclude_archived()
-        .exclude(date_evenement=None)
-        .only(
-            "type",
-            "date_evenement",
-            "is_valid",
-            "procedure_id",
-            "visibility",
-            "from_sudocuh",
+        Event.objects.filter_relevant()
+        .filter(
+            event_type__isnull=False,
         )
+        .exclude(event_type__impact="", event_type__category="")
+        .select_related("event_type")
     )
 
 
@@ -84,7 +87,11 @@ class PerimetresView(PublicAPIView, generics.GenericAPIView):
             .prefetch_related(
                 models.Prefetch(
                     "procedures", queryset_procedures_principales(date_pivot)
-                )
+                ),
+                models.Prefetch(
+                    "procedures_through__procedure",
+                    queryset=queryset_procedures_principales(date_pivot),
+                ),
             )
             .order_by("code_insee", "siren")
         )
@@ -138,7 +145,8 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
             )
             .prefetch_related(
                 models.Prefetch(
-                    "procedures", queryset_procedures_principales(date_pivot)
+                    "procedures",
+                    queryset_procedures_principales(date_pivot).exclude_schemas(),
                 )
             )
             .select_related(
@@ -329,47 +337,46 @@ class CommunesView(PublicAPIView, generics.GenericAPIView):
                 }
 
             champs_opposable = {}
-            if plan_opposable := commune.plan_opposable:
+            if plan_approuve := commune.plan_approuve:
                 champs_opposable = {
-                    "pa_docurba_id": plan_opposable.id,
-                    "pa_num_procedure_sudocuh": plan_opposable.from_sudocuh,
-                    "pa_nb_communes": plan_opposable.perimetre_without_deleguees_count,
-                    "pa_type_document": plan_opposable.dynamic_doc_type,
-                    "pa_type_procedure": plan_opposable.type,
-                    "pa_sectoriel": plan_opposable.is_sectoriel_consolide,
+                    "pa_docurba_id": plan_approuve.id,
+                    "pa_num_procedure_sudocuh": plan_approuve.from_sudocuh,
+                    "pa_nb_communes": plan_approuve.perimetre_without_deleguees_count,
+                    "pa_type_document": plan_approuve.dynamic_doc_type,
+                    "pa_type_procedure": plan_approuve.type,
+                    "pa_sectoriel": plan_approuve.is_sectoriel_consolide,
                     "pa_date_prescription": format_date(
-                        plan_opposable.date_prescription
+                        plan_approuve.date_prescription
                     ),
                     "pa_date_arret_projet": format_date(
-                        plan_opposable.date_arret_projet
+                        plan_approuve.date_arret_projet
                     ),
                     "pa_date_pac": format_date(
-                        plan_opposable.date_porter_a_connaissance
+                        plan_approuve.date_porter_a_connaissance
                     ),
                     "pa_date_pac_comp": format_date(
-                        plan_opposable.date_porter_a_connaissance_complementaire
+                        plan_approuve.date_porter_a_connaissance_complementaire
                     ),
-                    "pa_date_approbation": format_date(plan_opposable.date_approbation),
-                    "pa_annee_prescription": format_date(
-                        plan_opposable.date_prescription
-                    )
-                    and plan_opposable.date_prescription.year,
-                    "pa_annee_approbation": plan_opposable.date_approbation.year,
+                    "pa_date_approbation": format_date(plan_approuve.date_approbation),
+                    "pa_annee_prescription": plan_approuve.date_prescription
+                    and plan_approuve.date_prescription.year,
+                    "pa_annee_approbation": plan_approuve.date_approbation
+                    and plan_approuve.date_approbation.year,
                     "pa_date_executoire": format_date(
-                        plan_opposable.date_caractere_executoire
+                        plan_approuve.date_caractere_executoire
                     ),
-                    "pa_delai_approbation": plan_opposable.delai_d_approbation,
-                    "pa_plui_valant_scot": plan_opposable.vaut_SCoT,
-                    "pa_pluih": plan_opposable.vaut_PLH,
-                    "pa_pdu_tient_lieu": plan_opposable.vaut_PDM,
-                    "pa_pdu_obligatoire": plan_opposable.obligation_PDU,
-                    "pa_nom_sst": plan_opposable.maitrise_d_oeuvre
-                    and plan_opposable.maitrise_d_oeuvre["nomprestaexterne"],
-                    "pa_cout_sst_ht": plan_opposable.maitrise_d_oeuvre
-                    and plan_opposable.maitrise_d_oeuvre["coutplanht"],
-                    "pa_cout_sst_ttc": plan_opposable.maitrise_d_oeuvre
-                    and plan_opposable.maitrise_d_oeuvre["coutplanttc"],
-                    "pa_objets": plan_opposable.concatenated_topics_as_string,
+                    "pa_delai_approbation": plan_approuve.delai_d_approbation,
+                    "pa_plui_valant_scot": plan_approuve.vaut_SCoT,
+                    "pa_pluih": plan_approuve.vaut_PLH,
+                    "pa_pdu_tient_lieu": plan_approuve.vaut_PDM,
+                    "pa_pdu_obligatoire": plan_approuve.obligation_PDU,
+                    "pa_nom_sst": plan_approuve.maitrise_d_oeuvre
+                    and plan_approuve.maitrise_d_oeuvre["nomprestaexterne"],
+                    "pa_cout_sst_ht": plan_approuve.maitrise_d_oeuvre
+                    and plan_approuve.maitrise_d_oeuvre["coutplanht"],
+                    "pa_cout_sst_ttc": plan_approuve.maitrise_d_oeuvre
+                    and plan_approuve.maitrise_d_oeuvre["coutplanttc"],
+                    "pa_objets": plan_approuve.concatenated_topics_as_string,
                 }
             return (
                 champs_commune
@@ -427,6 +434,39 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                 ),
             )
         )
+
+    def _get_scots(
+        self, collectivite: Collectivite
+    ) -> list[tuple[Procedure | None, Procedure | None]]:
+        """Retourne des tuples de la forme (scot approuve, scot en cours)."""
+        procedures = [
+            p
+            for p in collectivite.procedure_set.all()
+            if not p.archived and p.parente_id is None and p.doc_type == "SCOT"
+        ]
+        scots_approuves = [
+            p
+            for p in procedures
+            if p.statut
+            in [ProcedureStatusChoices.APPROUVE, ProcedureStatusChoices.OPPOSABLE]
+            # and any(commune.is_opposable(p) for commune in p.perimetre.all()) ???
+        ]
+        scots_en_cours = [
+            p for p in procedures if p.statut == ProcedureStatusChoices.EN_COURS
+        ]
+
+        if len(scots_en_cours) > 1:
+            logger.error(
+                "Plusieurs SCoT en cours pour la collectivité %s",
+                collectivite.code_insee,
+            )
+
+        scot_en_cours = scots_en_cours[0] if scots_en_cours else None
+
+        if not scots_approuves and scot_en_cours:
+            return [(None, scot_en_cours)]
+
+        return [(scot_approuve, scot_en_cours) for scot_approuve in scots_approuves]
 
     def get(self, request: Request, *args, **kwargs) -> HttpResponse:  # noqa: ANN002, ANN003, ARG002
         try:
@@ -486,7 +526,7 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
 
         def format_row(
             collectivite: Collectivite,
-            scot_opposable: Procedure | None,
+            scot_approuve: Procedure | None,
             scot_en_cours: Procedure | None,
         ) -> dict[str, str]:
             champs_groupement = {
@@ -501,28 +541,29 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
             }
 
             champs_opposable = {}
-            if scot_opposable:
+            if scot_approuve:
                 champs_opposable = {
-                    "pa_id": scot_opposable.id,
-                    "pa_nom_schema": scot_opposable.dynamic_name,
-                    "pa_noserie_procedure": scot_opposable.from_sudocuh,
-                    "pa_scot_interdepartement": scot_opposable.is_interdepartemental,
+                    "pa_id": scot_approuve.id,
+                    "pa_nom_schema": scot_approuve.dynamic_name,
+                    "pa_noserie_procedure": scot_approuve.from_sudocuh,
+                    "pa_scot_interdepartement": scot_approuve.is_interdepartemental,
                     "pa_date_publication_perimetre": format_date(
-                        scot_opposable.date_publication_perimetre
+                        scot_approuve.date_publication_perimetre
                     ),
                     "pa_date_prescription": format_date(
-                        scot_opposable.date_prescription
+                        scot_approuve.date_prescription
                     ),
                     "pa_date_arret_projet": format_date(
-                        scot_opposable.date_arret_projet
+                        scot_approuve.date_arret_projet
                     ),
-                    "pa_date_approbation": format_date(scot_opposable.date_approbation),
-                    "pa_annee_approbation": scot_opposable.date_approbation.year,
+                    "pa_date_approbation": format_date(scot_approuve.date_approbation),
+                    "pa_annee_approbation": scot_approuve.date_approbation
+                    and scot_approuve.date_approbation.year,
                     "pa_date_fin_echeance": format_date(
-                        scot_opposable.date_fin_echeance
+                        scot_approuve.date_fin_echeance
                     ),
-                    "pa_nombre_communes": len(scot_opposable.perimetre.all()),
-                    "pa_objets": scot_opposable.concatenated_topics_as_string,
+                    "pa_nombre_communes": len(scot_approuve.perimetre.all()),
+                    "pa_objets": scot_approuve.concatenated_topics_as_string,
                 }
 
             champs_en_cours = {}
@@ -550,8 +591,8 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
 
         csv_writer.writeheader()
         csv_writer.writerows(
-            format_row(collectivite, scot_opposable, scot_en_cours)
+            format_row(collectivite, scot_approuve, scot_en_cours)
             for collectivite in collectivites.iterator(chunk_size=1000)
-            for scot_opposable, scot_en_cours in collectivite.scots_pour_csv
+            for scot_approuve, scot_en_cours in self._get_scots(collectivite)
         )
         return response
