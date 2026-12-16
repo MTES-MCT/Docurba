@@ -1262,6 +1262,13 @@ class EventQuerySet(models.QuerySet):
         # See Event.is_archived
         return self.filter(archived_at__isnull=True)
 
+    def filter_relevant(self) -> Self:
+        # See Event.is_relevant
+        return self.exclude_archived().filter(
+            is_valid=True,
+            date_evenement__isnull=False,
+        )
+
     def filter_public(self) -> Self:
         # See Event.is_public
         return self.select_related("event_type").filter(
@@ -1275,12 +1282,8 @@ class EventQuerySet(models.QuerySet):
     def filter_impactful(self, date_pivot: datetime | None = None) -> Self:
         # Same logic as Event.is_impactful for queryset context
         queryset = (
-            self.exclude_archived()
-            .filter(
-                is_valid=True,
-                event_type__isnull=False,
-                date_evenement__isnull=False,
-            )
+            self.filter_relevant()
+            .filter(event_type__isnull=False)
             .exclude(event_type__impact="")
             .select_related("event_type")
         )
@@ -1474,11 +1477,15 @@ class Event(models.Model):
         return bool(self.archived_at)
 
     @property
+    def is_relevant(self) -> bool:
+        return (
+            not self.is_archived and self.is_valid and self.date_evenement is not None
+        )
+
+    @property
     def is_impactful(self) -> bool:
         return (
-            not self.is_archived
-            and self.is_valid
-            and self.date_evenement is not None
+            self.is_relevant
             and self.event_type_id is not None
             and self.event_type.impact != ""
         )

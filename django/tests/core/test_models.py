@@ -2243,47 +2243,6 @@ class TestProcedureManagers:
 
 
 @pytest.mark.django_db
-class TestEventIsImpactful:
-    def test_impactful_event(self) -> None:
-        event = EventFactory(
-            event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
-        )
-
-        assert event.is_impactful
-
-    def test_archived_event_is_not_impactful(self) -> None:
-        event = EventFactory(
-            event_type__impact=core_enums.ProcedureStatusChoices.ANNULE, archived=True
-        )
-
-        assert not event.is_impactful
-
-    def test_invalid_event_is_not_impactful(self) -> None:
-        event = EventFactory(
-            event_type__impact=core_enums.ProcedureStatusChoices.ANNULE, is_valid=False
-        )
-
-        assert not event.is_impactful
-
-    def test_event_without_date_is_not_impactful(self) -> None:
-        event = EventFactory(
-            event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
-            date_evenement=None,
-        )
-
-        assert not event.is_impactful
-
-    def test_event_without_type_is_not_impactful(self) -> None:
-        event = EventFactory(event_type=None)
-
-        assert not event.is_impactful
-
-    def test_event_with_type_without_impact_is_not_impactful(self) -> None:
-        event = EventFactory(event_type__impact="")
-
-        assert not event.is_impactful
-
-
 class TestEvent:
     @pytest.mark.parametrize(
         ("base_doc_type", "type_event", "category"),
@@ -2355,7 +2314,6 @@ class TestEvent:
             == "et_sudocuh_name"
         )
 
-    @pytest.mark.django_db
     def test_attachement_path(self) -> None:
         project = ProjectFactory(id="00000000-0000-0000-1111-000000000000")
         e = EventFactory(
@@ -2396,7 +2354,6 @@ class TestEvent:
         procedure = core_models.Procedure()
         assert core_models.Event(procedure=procedure).date_evenement is None
 
-    @pytest.mark.django_db
     def test_event_archived(self) -> None:
         profile = ProfileFactory()
         event = EventFactory()
@@ -2421,7 +2378,6 @@ class TestEvent:
         event.archive(archived_by=profile)
         assert event.is_archived
 
-    @pytest.mark.django_db
     def test_project_id(
         self,
         django_assert_num_queries: DjangoAssertNumQueries,
@@ -2447,6 +2403,66 @@ class TestEvent:
         event.save()
         event.refresh_from_db()
         assert not event.project_id
+
+    def test_is_relevant(self) -> None:
+        filtered_events = [
+            EventFactory(archived_at=None, is_valid=True, date_evenement=timezone.now())
+        ]
+
+        excluded_events = [
+            EventFactory(archived=True),
+            EventFactory(is_valid=False),
+            EventFactory(date_evenement=None),
+        ]
+
+        events = list(core_models.Event.objects.filter_relevant())
+
+        assert len(filtered_events) == len(events)
+
+        for event in filtered_events:
+            assert event.is_relevant
+            assert event in events
+
+        for event in excluded_events:
+            assert not event.is_relevant
+
+    def test_is_impactful(self) -> None:
+        filtered_events = [
+            EventFactory(
+                archived_at=None,
+                is_valid=True,
+                date_evenement=timezone.now(),
+                event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
+            )
+        ]
+
+        excluded_events = [
+            EventFactory(
+                event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
+                archived=True,
+            ),
+            EventFactory(
+                event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
+                is_valid=False,
+            ),
+            EventFactory(
+                event_type__impact=core_enums.ProcedureStatusChoices.ANNULE,
+                date_evenement=None,
+            ),
+            EventFactory(event_type=None),
+            EventFactory(event_type__impact=""),
+        ]
+
+        events = list(core_models.Event.objects.filter_impactful())
+
+        assert len(filtered_events) == len(events)
+
+        for event in filtered_events:
+            assert event.is_impactful
+            assert event in events
+
+        for event in excluded_events:
+            assert not event.is_impactful
 
 
 @pytest.mark.django_db
