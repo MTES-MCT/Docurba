@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.html import format_html
 
+import docurba.utils.admin as admin_utils
 from docurba.core import enums as core_enums
 from docurba.core import models as core_models
 
@@ -305,7 +306,7 @@ class ProjectSharingAdmin(admin.ModelAdmin):
 
 
 @admin.register(core_models.Procedure)
-class ProcedureAdmin(admin.ModelAdmin):
+class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
     readonly_fields = (
         "id",
         "collectivite_porteuse_id",
@@ -313,7 +314,6 @@ class ProcedureAdmin(admin.ModelAdmin):
         "base_doc_type",
         "doc_type",
         "type",
-        "numero",
         "parente",
         "status",
         "commentaire",
@@ -334,6 +334,8 @@ class ProcedureAdmin(admin.ModelAdmin):
     list_filter = (
         ("parente", admin.EmptyFieldListFilter),
         ("name", admin.EmptyFieldListFilter),
+        ("name_complement", admin.EmptyFieldListFilter),
+        ("archived", admin.BooleanFieldListFilter),
         "doc_type",
         "type",
         "status",
@@ -345,16 +347,19 @@ class ProcedureAdmin(admin.ModelAdmin):
         TopicsFilter,
     )
     inlines = [ProcedurePerimetreInline, EventsInline, TopicsInline]
-    list_display = (
-        "id",
+    list_editable = (
+        "custom_zone_name",
+        "name_complement",
+        "numero",
+    )
+    list_display_links = [
         "__str__",
-        "created_at",
-        "last_updated_at",
-        "status",
+    ]
+    list_display = (
+        *list_display_links,
+        "view_on_site_list",
         "events",
-        "vaut_PDM",
-        "vaut_SCoT",
-        "vaut_PLH",
+        *list_editable,
     )
     search_fields = (
         "pk",
@@ -365,6 +370,7 @@ class ProcedureAdmin(admin.ModelAdmin):
         *autocomplete_fields,
         *readonly_fields,
         *raw_id_fields,
+        "numero",
         "custom_zone_name",
         "name_complement",
         "soft_delete",
