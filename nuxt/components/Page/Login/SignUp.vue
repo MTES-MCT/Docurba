@@ -94,6 +94,12 @@ export default {
         } else {
           await this.$nuxtApi.post('/api/auth/signupStateAgent', { userData })
         }
+
+        await this.$auth.signIn({
+          email: this.email,
+          password: this.password
+        })
+
         if (this.toExplain) {
           this.$router.push(this.toExplain)
         }
