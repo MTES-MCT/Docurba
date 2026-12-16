@@ -1,8 +1,7 @@
-import logging
 import operator
 from collections.abc import Iterable
 from datetime import datetime
-from enum import IntEnum, StrEnum, auto
+from enum import IntEnum
 from functools import cached_property
 from operator import attrgetter
 from typing import ClassVar, Self
@@ -23,8 +22,6 @@ from docurba.core.utils import OversizedIndex
 from docurba.users import models as users_models
 from docurba.utils import urls as utils_urls
 from docurba.utils.date import end_of_day
-
-logger = logging.getLogger(__name__)
 
 
 class CodeCompetencePerimetre(IntEnum):
@@ -89,146 +86,21 @@ CODE_ETAT_COMPLET_TO_LIBELLE = {
 }
 
 
-class EventCategory(StrEnum):
-    # procedure.status (nuxt side) and column "impact" on the Google Sheet commented out.
-    PRESCRIPTION = auto()  # "en cours"
-    APPROUVE = auto()  # "opposable"
-    ABANDON = auto()  # "abandonné"
-    ANNULE = auto()  # "annulé"
-    CADUC = auto()  # "caduc"
-    ARRET_DE_PROJET = auto()
-    PORTER_A_CONNAISSANCE = auto()
-    PORTER_A_CONNAISSANCE_COMPLEMENTAIRE = auto()
-    PUBLICATION_PERIMETRE = auto()
-    CARACTERE_EXECUTOIRE = auto()
-    FIN_ECHEANCE = auto()
-
-
-EVENT_CATEGORY_PRIORISES = (
-    EventCategory.ABANDON,
-    EventCategory.APPROUVE,
-    EventCategory.PRESCRIPTION,
-    EventCategory.PUBLICATION_PERIMETRE,
-    EventCategory.ANNULE,
-    EventCategory.CADUC,
-)
-
-
-# https://docs.google.com/spreadsheets/d/1NEcWazdx7LvpnydcyP4pBdFWl9fI_Iu9zy9AQcDtll0/edit?gid=637043323#gid=637043323
-EVENT_CATEGORY_BY_DOC_TYPE = {
-    core_enums.BaseDocumentType.CC: {
-        "Prescription": EventCategory.PRESCRIPTION,
-        "Délibération de prescription du conseil municipal": EventCategory.PRESCRIPTION,
-        "Approbation du préfet": EventCategory.APPROUVE,
-        "Retrait de l'annulation totale": EventCategory.APPROUVE,
-        "Arrêté de mise à jour": EventCategory.APPROUVE,
-        "Abandon": EventCategory.ABANDON,
-        "Retrait de la délibération de prescription": EventCategory.ABANDON,
-        "Annulation TA totale": EventCategory.ANNULE,
-        "Annulation TA": EventCategory.ANNULE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Abrogation effective": EventCategory.ANNULE,  # should be "abrogé"
-        "Arrêt de projet": EventCategory.ARRET_DE_PROJET,
-        "Porter à connaissance": EventCategory.PORTER_A_CONNAISSANCE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Transmission du porter-à-connaissance": EventCategory.PORTER_A_CONNAISSANCE,
-        "Transmission du porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
-        "Publication de périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Publication périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Caractère exécutoire": EventCategory.CARACTERE_EXECUTOIRE,
-        "Fin d'échéance": EventCategory.FIN_ECHEANCE,  # Deleted 11/28/25
-    },
-    core_enums.BaseDocumentType.SCOT: {
-        "Prescription": EventCategory.PRESCRIPTION,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Délibération de l'Etablissement Public": EventCategory.PRESCRIPTION,
-        "Délibération de l'établissement public qui prescrit": EventCategory.PRESCRIPTION,
-        "Retrait de la délibération d'approbation": EventCategory.PRESCRIPTION,
-        "Délibération d'approbation": EventCategory.APPROUVE,
-        "Retrait de l'annulation totale": EventCategory.APPROUVE,
-        "Abandon": EventCategory.ABANDON,
-        "Retrait de la délibération de prescription": EventCategory.ABANDON,
-        "Annulation TA totale": EventCategory.ANNULE,
-        "Annulation TA": EventCategory.ANNULE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Caducité": EventCategory.CADUC,  # Deleted 05/26/26
-        "Arrêt de projet": EventCategory.ARRET_DE_PROJET,
-        "Porter à connaissance": EventCategory.PORTER_A_CONNAISSANCE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Transmission du porter-à-connaissance": EventCategory.PORTER_A_CONNAISSANCE,
-        "Transmission du porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
-        "Publication de périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Publication périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Publication du périmètre par le préfet": EventCategory.PUBLICATION_PERIMETRE,
-        "Caractère exécutoire": EventCategory.CARACTERE_EXECUTOIRE,
-        "Fin d'échéance": EventCategory.FIN_ECHEANCE,  # Deleted 11/28/25
-    },
-    core_enums.BaseDocumentType.SD: {
-        "Prescription": EventCategory.PRESCRIPTION,
-        "Délibération de l'établissement public qui prescrit": EventCategory.PRESCRIPTION,
-        "Délibération d'approbation": EventCategory.APPROUVE,
-        "Abandon": EventCategory.ABANDON,
-        "Annulation TA totale": EventCategory.ANNULE,
-        "Annulation TA": EventCategory.ANNULE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Caducité": EventCategory.CADUC,  # Deleted 05/26/26
-    },
-    core_enums.BaseDocumentType.PLU: {
-        "Prescription": EventCategory.PRESCRIPTION,
-        "Délibération de prescription du conseil municipal ou communautaire": EventCategory.PRESCRIPTION,
-        "Retrait de l'annulation totale": EventCategory.APPROUVE,
-        "Délibération d'approbation du municipal ou communautaire": EventCategory.APPROUVE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Délibération d'approbation du conseil municipal ou communautaire": EventCategory.APPROUVE,
-        "Délibération d'approbation": EventCategory.APPROUVE,
-        "Abandon": EventCategory.ABANDON,
-        "Retrait de la délibération de prescription": EventCategory.ABANDON,
-        "Annulation TA totale": EventCategory.ANNULE,
-        "Annulation TA": EventCategory.ANNULE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Abrogation": EventCategory.ANNULE,
-        "Arrêté d'abrogation": EventCategory.ANNULE,
-        "Caducité": EventCategory.CADUC,  # Deleted 05/26/26
-        "Arrêt de projet": EventCategory.ARRET_DE_PROJET,
-        "Porter à connaissance": EventCategory.PORTER_A_CONNAISSANCE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Transmission du porter-à-connaissance": EventCategory.PORTER_A_CONNAISSANCE,
-        "Transmission du porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
-        "Publication de périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Publication périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found in Nuxt's JSON. Probably Sudocuh's name.
-        "Caractère exécutoire": EventCategory.CARACTERE_EXECUTOIRE,
-        "Fin d'échéance": EventCategory.FIN_ECHEANCE,  # Deleted 11/28/25
-    },
-    core_enums.BaseDocumentType.POS: {
-        "Prescription": EventCategory.PRESCRIPTION,
-        "Délibération de prescription du conseil municipal ou communautaire": EventCategory.PRESCRIPTION,
-        "Délibération d'approbation du municipal ou communautaire": EventCategory.APPROUVE,  # not found
-        "Délibération d'approbation du conseil municipal ou communautaire": EventCategory.APPROUVE,
-        "Délibération d'approbation": EventCategory.APPROUVE,
-        "Abandon": EventCategory.ABANDON,
-        "Annulation TA": EventCategory.ANNULE,  # not found
-        "Annulation TA totale": EventCategory.ANNULE,
-        "Caducité": EventCategory.CADUC,  # Deleted 05/26/26
-        "Arrêt de projet": EventCategory.ARRET_DE_PROJET,
-        "Porter à connaissance": EventCategory.PORTER_A_CONNAISSANCE,  # not found
-        "Transmission du porter-à-connaissance": EventCategory.PORTER_A_CONNAISSANCE,
-        "Porter à connaissance complémentaire": EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,  # not found
-        "Publication de périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not fund
-        "Publication périmètre": EventCategory.PUBLICATION_PERIMETRE,  # not found
-        "Caractère exécutoire": EventCategory.CARACTERE_EXECUTOIRE,
-        "Fin d'échéance": EventCategory.FIN_ECHEANCE,  # Deleted 11/28/25
-    },
-}
-
-# Reverse of EVENT_CATEGORY_BY_DOC_TYPE keeping the same first-level keys.
-EVENT_TYPE_BY_EVENT_CATEGORY = {}
-for base_doc_type, types in EVENT_CATEGORY_BY_DOC_TYPE.items():
-    for name, category in types.items():
-        EVENT_TYPE_BY_EVENT_CATEGORY.setdefault(base_doc_type, {}).setdefault(
-            category, []
-        ).append(name)
-
-
 class ProcedureQuerySet(models.QuerySet):
     def exclude_archived(self) -> Self:
         return self.exclude(archived=True)
 
     def filter_principale(self) -> Self:
         return self.filter(parente__isnull=True)
+
+    def exclude_schemas(self) -> Self:
+        # Procedure.is_schema
+        return self.exclude(
+            base_doc_type__in=[
+                core_enums.BaseDocumentType.SCOT,
+                core_enums.BaseDocumentType.SD,
+            ]
+        )
 
     def with_date_pivot(self, date_pivot: datetime) -> Self:
         # See Procedure._date_pivot
@@ -529,13 +401,6 @@ class Procedure(models.Model):
     def __str__(self) -> str:
         return ("🤖 " if not self.name else "") + self.dynamic_name
 
-    def __lt__(self, other: Self) -> bool:
-        if self.date_approbation and other.date_approbation:
-            return self.date_approbation < other.date_approbation
-        if self.date_prescription and other.date_prescription:
-            return self.date_prescription < other.date_prescription
-        return self.created_at < other.created_at
-
     def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
         self._cached_perimetre = kwargs.pop("cached_perimetre", None)
         # _date_pivot is used to compute procedure temporal informations
@@ -598,24 +463,6 @@ class Procedure(models.Model):
         ):
             collectivite = collectivite.commune.intercommunalite
         return collectivite
-
-    _events_processed = False
-
-    def _process_events(self) -> None:
-        if self._events_processed:
-            return
-
-        for event in reversed(self.event_set.all()):
-            if (
-                event.category
-                and event.date_evenement
-                and (
-                    event.category == EventCategory.FIN_ECHEANCE
-                    or event.date_evenement <= self._date_pivot
-                )
-            ):
-                setattr(self, event.category, event)
-        self._events_processed = True
 
     @property
     def date_pivot(self) -> datetime:
@@ -747,31 +594,9 @@ class Procedure(models.Model):
         except Collectivite.DoesNotExist:
             return ""
 
-    @cached_property
-    def dernier_event_impactant(self) -> "Event | None":
-        if self.parente_id:
-            return None
-        self._process_events()
-
-        events_impactants_priorises = (
-            event
-            for event_category in EVENT_CATEGORY_PRIORISES
-            if (event := getattr(self, event_category, None))
-        )
-        return max(
-            events_impactants_priorises, key=attrgetter("date_evenement"), default=None
-        )
-
     @property
-    def statut(self) -> EventCategory | None:
-        if self.base_doc_type == core_enums.TypeDocument.SD:
-            return EventCategory.CADUC
-        if not self.dernier_event_impactant:
-            return None
-
-        if self.date_fin_echeance and self.date_fin_echeance < self.date_pivot:
-            return EventCategory.CADUC
-        return self.dernier_event_impactant.category
+    def statut(self) -> core_enums.ProcedureStatusChoices | None:
+        return self.compute_status()
 
     def last_event(self) -> "Event | None":
         events = (
@@ -958,19 +783,6 @@ class Procedure(models.Model):
 
         # TODO Ajouter la vérif de la colonne is_sectoriel  # noqa: FIX002
         return communes_adherentes_count > self._perimetre_without_deleguees_count
-
-    @property
-    def is_en_cours(self) -> bool:
-        if (
-            self.type == "Abrogation"
-            or self.base_doc_type == core_enums.BaseDocumentType.POS
-        ):
-            return False
-
-        return self.statut in (
-            EventCategory.PRESCRIPTION,
-            EventCategory.PUBLICATION_PERIMETRE,
-        )
 
     @property
     def dynamic_doc_type(self) -> str:
@@ -1569,13 +1381,6 @@ class Event(models.Model):
     def is_system(self) -> bool:
         return bool(str(self.profile_id) in settings.SYSTEM_PROFILE_IDS)
 
-    @property
-    def category(self) -> EventCategory | None:
-        if not self.is_valid:
-            return None
-
-        return EVENT_CATEGORY_BY_DOC_TYPE[self.procedure.base_doc_type].get(self.type)
-
 
 class Region(models.Model):
     code_insee = models.CharField(unique=True)
@@ -1720,50 +1525,6 @@ class Collectivite(models.Model):
             core_enums.TypeCollectivite.COMD,
         )
 
-    def principal_and_active_scots(self) -> Iterable[Procedure]:
-        return (
-            p
-            for p in self.procedure_set.all()
-            if not p.archived and p.parente_id is None and p.doc_type == "SCOT"
-        )
-
-    @cached_property
-    def _scots_opposables(self) -> list[Procedure]:
-        return [
-            scot
-            for scot in self.principal_and_active_scots()
-            if scot.statut == EventCategory.APPROUVE
-            and any(commune.is_opposable(scot) for commune in scot.perimetre.all())
-        ]
-
-    @cached_property
-    def _scot_en_cours(self) -> Procedure | None:
-        en_cours = [
-            procedure
-            for procedure in self.principal_and_active_scots()
-            if procedure.is_en_cours
-        ]
-
-        if not en_cours:
-            return None
-
-        if len(en_cours) > 1:
-            logger.error(
-                "Plusieurs SCoT en cours pour la collectivité %s", self.code_insee
-            )
-        return en_cours[0]
-
-    @cached_property
-    def scots_pour_csv(self) -> list[tuple[Procedure | None, Procedure | None]]:
-        """Retourne des tuples de la forme (scot opposable, scot en cours)."""
-        if not self._scots_opposables and self._scot_en_cours:
-            return [(None, self._scot_en_cours)]
-
-        return [
-            (scot_opposable, self._scot_en_cours)
-            for scot_opposable in self._scots_opposables
-        ]
-
 
 class CommuneQuerySet(models.QuerySet):
     def with_opposable(self) -> Self:
@@ -1819,59 +1580,33 @@ class Commune(Collectivite):
         )
 
     @cached_property
-    def procedures_principales_approuvees(self) -> list[Procedure]:
-        return sorted(
+    def plan_approuve(self) -> Procedure | None:
+        return max(
             (
-                procedure
-                for procedure in self.principal_and_active_procedures()
-                if procedure.type != "Abrogation"
-                and procedure.statut == EventCategory.APPROUVE
+                p
+                for p in self.principal_and_active_procedures()
+                if not p.is_schema
+                and p.statut
+                in [
+                    core_enums.ProcedureStatusChoices.APPROUVE,
+                    core_enums.ProcedureStatusChoices.OPPOSABLE,
+                ]
             ),
-            reverse=True,
-        )
-
-    @cached_property
-    def procedures_principales_en_cours(self) -> list[Procedure]:
-        return sorted(
-            (
-                procedure
-                for procedure in self.principal_and_active_procedures()
-                if procedure.is_en_cours
-            ),
-            reverse=True,
-        )
-
-    @cached_property
-    def plan_opposable(self) -> Procedure | None:
-        return next(
-            (
-                procedure
-                for procedure in self.procedures_principales_approuvees
-                if not procedure.is_schema
-            ),
-            None,
+            key=lambda e: e.last_impactful_event().date_evenement,
+            default=None,
         )
 
     @cached_property
     def plan_en_cours(self) -> Procedure | None:
-        return next(
+        return max(
             (
-                procedure
-                for procedure in self.procedures_principales_en_cours
-                if not procedure.is_schema
+                p
+                for p in self.principal_and_active_procedures()
+                if not p.is_schema
+                and p.statut == core_enums.ProcedureStatusChoices.EN_COURS
             ),
-            None,
-        )
-
-    @cached_property
-    def schema_opposable(self) -> Procedure | None:
-        return next(
-            (
-                procedure
-                for procedure in self.procedures_principales_approuvees
-                if procedure.is_schema
-            ),
-            None,
+            key=lambda p: p.last_impactful_event().date_evenement,
+            default=None,
         )
 
     # TO be renamed territorial_authority_holder
@@ -1879,8 +1614,8 @@ class Commune(Collectivite):
     def collectivite_porteuse(self) -> Collectivite:
         if self.plan_en_cours:
             return self.plan_en_cours.collectivite_porteuse
-        if self.plan_opposable:
-            return self.plan_opposable.collectivite_porteuse
+        if self.plan_approuve:
+            return self.plan_approuve.collectivite_porteuse
         return self
 
     @property
@@ -1892,8 +1627,8 @@ class Commune(Collectivite):
         if self.collectivite_porteuse:
             return self.collectivite_porteuse.code_insee
         collectivite_porteuse_id = None
-        if self.plan_opposable:
-            collectivite_porteuse_id = self.plan_opposable.collectivite_porteuse_id
+        if self.plan_approuve:
+            collectivite_porteuse_id = self.plan_approuve.collectivite_porteuse_id
         if self.plan_en_cours:
             collectivite_porteuse_id = self.plan_en_cours.collectivite_porteuse_id
 
@@ -1908,15 +1643,18 @@ class Commune(Collectivite):
         if self.collectivite_porteuse:
             return self.collectivite_porteuse.siren
         collectivite_porteuse_id = None
-        if self.plan_opposable:
-            collectivite_porteuse_id = self.plan_opposable.collectivite_porteuse_id
+        if self.plan_approuve:
+            collectivite_porteuse_id = self.plan_approuve.collectivite_porteuse_id
         if self.plan_en_cours:
             collectivite_porteuse_id = self.plan_en_cours.collectivite_porteuse_id
 
         return collectivite_porteuse_id if len(collectivite_porteuse_id) == 9 else ""  # noqa: PLR2004
 
     def is_opposable(self, procedure: Procedure) -> bool:
-        return procedure in (self.plan_opposable, self.schema_opposable)
+        return any(
+            procedure.id == line.procedure_id
+            for line in CommuneProcedure.get_opposables_for_commune(self)
+        )
 
     @property
     def is_nouvelle(self) -> bool:
@@ -1924,24 +1662,24 @@ class Commune(Collectivite):
 
     @property
     def code_etat_simplifie(self) -> str:
-        code_type_opposable = (
-            self.plan_opposable.type_document_code if self.plan_opposable else 9
+        code_type_approuve = (
+            self.plan_approuve.type_document_code if self.plan_approuve else 9
         )
         code_type_en_cours = (
             self.plan_en_cours.type_document_code if self.plan_en_cours else 9
         )
-        return f"{code_type_opposable}{code_type_en_cours}"
+        return f"{code_type_approuve}{code_type_en_cours}"
 
     @property
     def code_etat_complet(self) -> str:
-        code_type_opposable = (
-            self.plan_opposable.type_document_code if self.plan_opposable else 9
+        code_type_approuve = (
+            self.plan_approuve.type_document_code if self.plan_approuve else 9
         )
-        code_competence_opposable = (
-            self.plan_opposable.competence_intercommunalite_code(
+        code_competence_approuve = (
+            self.plan_approuve.competence_intercommunalite_code(
                 self.collectivite_porteuse
             )
-            if self.plan_opposable
+            if self.plan_approuve
             else 9
         )
         code_type_en_cours = (
@@ -1954,7 +1692,7 @@ class Commune(Collectivite):
             if self.plan_en_cours
             else 9
         )
-        return f"{code_type_opposable}{code_competence_opposable}{code_type_en_cours}{code_competence_en_cours}"
+        return f"{code_type_approuve}{code_competence_approuve}{code_type_en_cours}{code_competence_en_cours}"
 
     @property
     def libelle_code_etat_simplifie(self) -> str:
@@ -2114,7 +1852,8 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
         commune_procedures = (
             commune_procedure
             for commune_procedure in commune.procedures_through.all()
-            if commune_procedure.procedure.parente_id is None
+            if hasattr(commune_procedure, "procedure")  # Can be filtered by a prefetch
+            and commune_procedure.procedure.parente_id is None
             and not commune_procedure.procedure.archived
         )
 
