@@ -14,7 +14,7 @@ from syrupy import SnapshotAssertion
 
 from docurba.core import enums as core_enums
 from docurba.core import models as core_models
-from docurba.www.api.views import CONCATENATED_TOPICS_AGGS
+from docurba.www.api.views import CONCATENATED_TOPICS_AGGS, CommunePlans
 from tests.core.factories import (
     CollectiviteFactory,
     CommuneFactory,
@@ -65,7 +65,7 @@ class TestApiPerimetresAndCommunes:
             "with_perimetre__list": perimetre,
             "base_doc_type": core_enums.BaseDocumentType.PLU,
             "with_event": True,
-            "with_event__category": core_models.EventCategory.APPROUVE,
+            "with_event__event_type__category": core_enums.EventCategory.APPROBATION,
             "with_event__date_evenement": timezone.now(),
         }
 
@@ -163,7 +163,7 @@ class TestAPIPerimetres:
         self,
         perimetre: list | None = None,
         collectivite_porteuse: core_models.Collectivite | None = None,
-        procedure_status: core_models.EventCategory | None = None,
+        procedure_status: core_enums.EventCategory | None = None,
     ) -> dict[str, Any]:
         if perimetre is None:
             perimetre = [CommuneFactory()]
@@ -179,7 +179,7 @@ class TestAPIPerimetres:
             "with_event": True,
         }
         if procedure_status:
-            params["with_event__category"] = procedure_status
+            params["with_event__event_type__category"] = procedure_status
         return params
 
     @pytest.mark.parametrize(
@@ -239,9 +239,9 @@ class TestAPIPerimetres:
     @pytest.mark.parametrize(
         ("procedure_status", "expected_result"),
         [
-            pytest.param(core_models.EventCategory.APPROUVE, "True", id="opposable"),
+            pytest.param(core_enums.EventCategory.APPROBATION, "True", id="opposable"),
             pytest.param(
-                core_models.EventCategory.PRESCRIPTION, "False", id="not_opposable"
+                core_enums.EventCategory.PRESCRIPTION, "False", id="not_opposable"
             ),
         ],
     )
@@ -361,7 +361,7 @@ class TestAPIPerimetres:
         now = timezone.now()
         ProcedureFactory(
             **self._default_procedure_factory_params(),
-            with_event__category=core_models.EventCategory.APPROUVE,
+            with_event__event_type__category=core_enums.EventCategory.APPROBATION,
             with_event__date_evenement=now + approval_date_delay,
         )
         with django_assert_num_queries(3):
@@ -377,7 +377,7 @@ class TestAPICommunes:
         self,
         perimetre: list[core_models.Commune] | None = None,
         collectivite_porteuse: core_models.Collectivite | None = None,
-        procedure_status: core_models.EventCategory | None = None,
+        procedure_status: core_enums.EventCategory | None = None,
     ) -> dict[str, Any]:
         if perimetre is None:
             perimetre = [CommuneFactory()]
@@ -393,19 +393,18 @@ class TestAPICommunes:
             "with_event": True,
         }
         if procedure_status:
-            params["with_event__category"] = procedure_status
+            params["with_event__event_type__category"] = procedure_status
         return params
 
     def _create_event(
         self,
-        category: core_models.EventCategory,
+        category: core_enums.EventCategory,
         procedure: core_models.Procedure,
         date: dt.datetime | None = None,
     ) -> None:
-        return procedure.event_set.create(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.base_doc_type][
-                category
-            ][0],
+        return EventFactory(
+            procedure=procedure,
+            event_type__category=category,
             date_evenement=date,
         )
 
@@ -450,24 +449,24 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 perimetre=[commune],
                 collectivite_porteuse=collectivite_porteuse,
-                procedure_status=core_models.EventCategory.PRESCRIPTION,
+                procedure_status=core_enums.EventCategory.PRESCRIPTION,
             ),
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-5e1baf8d6f09"),
             with_event__date_evenement=now - dt.timedelta(days=62),  # 2026, 5, 5
         )
         self._create_event(
             procedure=ongoing_procedure,
-            category=core_models.EventCategory.ARRET_DE_PROJET,
+            category=core_enums.EventCategory.ARRET_DE_PROJET,
             date=now - dt.timedelta(days=395),  # 2025-06-06
         )
         self._create_event(
             procedure=ongoing_procedure,
-            category=core_models.EventCategory.PORTER_A_CONNAISSANCE,
+            category=core_enums.EventCategory.PORTER_A_CONNAISSANCE,
             date=now - dt.timedelta(days=364),  # 2025-07-07
         )
         self._create_event(
             procedure=ongoing_procedure,
-            category=core_models.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
+            category=core_enums.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
             date=now - dt.timedelta(days=332),  # 2025-08-08
         )
         approved_procedure = ProcedureFactory(
@@ -475,35 +474,35 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 perimetre=[commune],
                 collectivite_porteuse=collectivite_porteuse,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             ),
             with_event__date_evenement=now,  # 2026, 7, 6
         )
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.PRESCRIPTION,
+            category=core_enums.EventCategory.PRESCRIPTION,
             date=now - dt.timedelta(days=551),  # 2025-01-01
         )
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.PORTER_A_CONNAISSANCE,
+            category=core_enums.EventCategory.PORTER_A_CONNAISSANCE,
             date=now - dt.timedelta(days=519),  # 2025-02-02
         )
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
+            category=core_enums.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
             date=now - dt.timedelta(days=490),  # 2025-03-03
         )
 
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.CARACTERE_EXECUTOIRE,
+            category=core_enums.EventCategory.CARACTERE_EXECUTOIRE,
             date=now - dt.timedelta(days=458),  # 2025-04-04
         )
 
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.ARRET_DE_PROJET,
+            category=core_enums.EventCategory.ARRET_DE_PROJET,
             date=now - dt.timedelta(days=427),  # 2025-05-05
         )
 
@@ -583,12 +582,12 @@ class TestAPICommunes:
         [
             pytest.param(
                 True,
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
             pytest.param(
                 True,
-                core_models.EventCategory.PRESCRIPTION,
+                core_enums.EventCategory.PRESCRIPTION,
                 id="ongoing_procedure",
             ),
             pytest.param(False, "", id="no_procedure"),
@@ -598,7 +597,7 @@ class TestAPICommunes:
         self,
         client: Client,
         with_procedure: bool,  # noqa: FBT001
-        procedure_status: core_models.EventCategory,
+        procedure_status: core_enums.EventCategory,
         snapshot: SnapshotAssertion,
     ) -> None:
         commune = CommuneFactory(for_snapshot=True)
@@ -612,7 +611,7 @@ class TestAPICommunes:
                     perimetre=[commune], collectivite_porteuse=collectivite
                 ),
                 pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-5e1baf8d6f09"),
-                with_event__category=procedure_status,
+                with_event__event_type__category=procedure_status,
                 with_event__date_evenement=timezone.now(),
             )
         response = client.get(reverse("api:communes"))
@@ -624,17 +623,17 @@ class TestAPICommunes:
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_num_procedure_sudocuh(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(procedure_status=procedure_status),
@@ -643,26 +642,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_num_procedure_sudocuh"] == "12345"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_num_procedure_sudocuh"] == "12345"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_nb_communes(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         perimetre = [
             CommuneFactory(code_insee="30113"),
@@ -678,26 +677,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_nb_communes"] == "3"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_nb_communes"] == "3"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_moe_fields(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(
@@ -712,11 +711,11 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_nom_sst"] == "Groupement des béliers"
             assert results[0]["pc_cout_sst_ht"] == "10000"
             assert results[0]["pc_cout_sst_ttc"] == "12000"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_nom_sst"] == "Groupement des béliers"
             assert results[0]["pa_cout_sst_ht"] == "10000"
             assert results[0]["pa_cout_sst_ttc"] == "12000"
@@ -725,17 +724,17 @@ class TestAPICommunes:
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_moe_empty_fields(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(
@@ -750,11 +749,11 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_nom_sst"] == ""
             assert results[0]["pc_cout_sst_ht"] == ""
             assert results[0]["pc_cout_sst_ttc"] == ""
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_nom_sst"] == ""
             assert results[0]["pa_cout_sst_ht"] == ""
             assert results[0]["pa_cout_sst_ttc"] == ""
@@ -763,17 +762,17 @@ class TestAPICommunes:
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_pluih(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         perimetre = [CommuneFactory(), CommuneFactory()]
         ProcedureFactory(
@@ -785,26 +784,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_pluih"] == "True"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_pluih"] == "True"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_sectoriel(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         # We need to specify the INSEE code because results are ordered by the INSEE code
         # and we need to check the first result.
@@ -826,26 +825,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_sectoriel"] == "True"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_sectoriel"] == "True"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_not_sectoriel_one_commune(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         # We need to specify the INSEE code because results are ordered by the INSEE code
         # and we need to check the first result.
@@ -866,26 +865,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_sectoriel"] == "False"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_sectoriel"] == "False"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_pdu_tient_lieu(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         perimetre = [CommuneFactory(), CommuneFactory()]
         ProcedureFactory(
@@ -897,26 +896,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_pdu_tient_lieu"] == "True"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_pdu_tient_lieu"] == "True"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_pdu_obligatoire(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(procedure_status=procedure_status),
@@ -925,26 +924,26 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_pdu_obligatoire"] == "True"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_pdu_obligatoire"] == "True"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_plui_valant_scot(
-        self, client: Client, procedure_status: core_models.EventCategory
+        self, client: Client, procedure_status: core_enums.EventCategory
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(procedure_status=procedure_status),
@@ -953,9 +952,9 @@ class TestAPICommunes:
         response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert results[0]["pc_plui_valant_scot"] == "True"
-        elif core_models.EventCategory.APPROUVE:
+        elif core_enums.EventCategory.APPROBATION:
             assert results[0]["pa_plui_valant_scot"] == "True"
 
     def test_commune_sans_intercommunalite_ne_crashe_pas(self, client: Client) -> None:
@@ -975,11 +974,11 @@ class TestAPICommunes:
         "procedure_status",
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
@@ -998,7 +997,7 @@ class TestAPICommunes:
     )
     def test_with_topics(
         self,
-        procedure_status: core_models.EventCategory,
+        procedure_status: core_enums.EventCategory,
         procedure_topics: str,
         expected_result: str,
         client: Client,
@@ -1017,31 +1016,31 @@ class TestAPICommunes:
         results = csv_to_json_like(response.content)
         assert results[0]["pc_objets"] == (
             expected_result
-            if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE
+            if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE
             else ""
         )
         assert results[0]["pa_objets"] == (
             expected_result
-            if procedure_status == core_models.EventCategory.APPROUVE
+            if procedure_status == core_enums.EventCategory.APPROBATION
             else ""
         )
 
     @freeze_time("2025-11-11")
     @pytest.mark.parametrize(
-        ("event_type", "date_key"),
+        ("category", "date_key"),
         [
             pytest.param(
-                core_models.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
+                core_enums.EventCategory.PORTER_A_CONNAISSANCE_COMPLEMENTAIRE,
                 "date_pac_comp",
                 id="pac_complementaire",
             ),
             pytest.param(
-                core_models.EventCategory.PORTER_A_CONNAISSANCE,
+                core_enums.EventCategory.PORTER_A_CONNAISSANCE,
                 "date_pac",
                 id="pac",
             ),
             pytest.param(
-                core_models.EventCategory.ARRET_DE_PROJET,
+                core_enums.EventCategory.ARRET_DE_PROJET,
                 "date_arret_projet",
                 id="arret_projet",
             ),
@@ -1051,20 +1050,20 @@ class TestAPICommunes:
         ("procedure_status"),
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 id="approved_procedure",
             ),
         ],
     )
     def test_dates_pa_pc(
         self,
-        event_type: core_models.EventCategory,
+        category: core_enums.EventCategory,
         date_key: str,
-        procedure_status: core_models.EventCategory,
+        procedure_status: core_enums.EventCategory,
         client: Client,
     ) -> None:
         now = timezone.now()
@@ -1073,37 +1072,34 @@ class TestAPICommunes:
             with_event__date_evenement=now - dt.timedelta(days=30),  # 2025, 10, 10
         )
         EventFactory(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.base_doc_type][
-                event_type
-            ][0],
+            event_type__category=category,
             date_evenement=now,
             procedure=procedure,
-            event_type=None,
         )
         response = client.get(reverse("api:communes"))
         results = list(DictReader(response.content.decode().splitlines()))
         assert results[0][f"pc_{date_key}"] == (
             "2025-11-11"
-            if procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE
+            if procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE
             else ""
         )
         assert results[0][f"pa_{date_key}"] == (
             "2025-11-11"
-            if procedure_status == core_models.EventCategory.APPROUVE
+            if procedure_status == core_enums.EventCategory.APPROBATION
             else ""
         )
 
     @freeze_time("2025-11-11")
     @pytest.mark.parametrize(
-        ("event_type", "date_key"),
+        ("category", "date_key"),
         [
             pytest.param(
-                core_models.EventCategory.CARACTERE_EXECUTOIRE,
+                core_enums.EventCategory.CARACTERE_EXECUTOIRE,
                 "date_executoire",
                 id="executoire",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 "date_approbation",
                 id="date_approbation",
             ),
@@ -1111,22 +1107,19 @@ class TestAPICommunes:
     )
     def test_dates_pa_only(
         self,
-        event_type: core_models.EventCategory,
+        category: core_enums.EventCategory,
         date_key: str,
         client: Client,
     ) -> None:
         now = timezone.now()
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(
-                procedure_status=core_models.EventCategory.APPROUVE
+                procedure_status=core_enums.EventCategory.APPROBATION
             ),
             with_event__date_evenement=now - dt.timedelta(days=30),  # 2025, 10, 10
         )
         EventFactory(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.base_doc_type][
-                event_type
-            ][0],
-            event_type=None,
+            event_type__category=category,
             date_evenement=now,
             procedure=procedure,
         )
@@ -1136,10 +1129,10 @@ class TestAPICommunes:
 
     @freeze_time("2025-11-11")
     @pytest.mark.parametrize(
-        ("event_type", "date_key"),
+        ("category", "date_key"),
         [
             pytest.param(
-                core_models.EventCategory.PRESCRIPTION,
+                core_enums.EventCategory.PRESCRIPTION,
                 "date_prescription",
                 id="prescription",
             ),
@@ -1147,21 +1140,19 @@ class TestAPICommunes:
     )
     def test_dates_pc_only(
         self,
-        event_type: core_models.EventCategory,
+        category: core_enums.EventCategory,
         date_key: str,
         client: Client,
     ) -> None:
         now = timezone.now()
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(
-                procedure_status=core_models.EventCategory.PUBLICATION_PERIMETRE
+                procedure_status=core_enums.EventCategory.PUBLICATION_PERIMETRE
             ),
             with_event__date_evenement=now - dt.timedelta(days=30),  # 2025, 10, 10
         )
         EventFactory(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.base_doc_type][
-                event_type
-            ][0],
+            event_type__category=category,
             event_type=None,
             date_evenement=now,
             procedure=procedure,
@@ -1216,9 +1207,7 @@ class TestAPICommunes:
     ) -> None:
         procedure = ProcedureFactory(**self._default_procedure_factory_params())
         procedure.event_set.create(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.base_doc_type][
-                core_models.EventCategory.APPROUVE
-            ][0],
+            event_type__category=core_enums.EventCategory.APPROBATION,
             date_evenement=timezone.now() + approval_date_delay,  # 2026-07-04
         )
         with django_assert_num_queries(3):
@@ -1280,7 +1269,7 @@ class TestAPICommunes:
             ProcedureFactory(
                 **self._default_procedure_factory_params(
                     perimetre=perimetre,
-                    procedure_status=core_models.EventCategory.PUBLICATION_PERIMETRE,
+                    procedure_status=core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 )
                 | {"base_doc_type": base_doc_type},
             )
@@ -1288,7 +1277,7 @@ class TestAPICommunes:
             ProcedureFactory(
                 **self._default_procedure_factory_params(
                     perimetre=perimetre,
-                    procedure_status=core_models.EventCategory.APPROUVE,
+                    procedure_status=core_enums.EventCategory.APPROBATION,
                 )
                 | {"base_doc_type": base_doc_type},
             )
@@ -1329,7 +1318,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=perimetre,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         response = client.get(reverse("api:communes"))
@@ -1350,7 +1339,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=perimetre,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         response = client.get(reverse("api:communes"))
@@ -1377,7 +1366,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=perimetre,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         response = client.get(reverse("api:communes"))
@@ -1398,7 +1387,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=perimetre,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         response = client.get(reverse("api:communes"))
@@ -1419,7 +1408,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=[*perimetre, CommuneFactory(code_insee="30189")],
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         ProcedureFactory(
@@ -1442,7 +1431,7 @@ class TestAPICommunes:
             **self._default_procedure_factory_params(
                 collectivite_porteuse=collectivite_porteuse,
                 perimetre=[*perimetre, CommuneFactory(code_insee="30189")],
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             )
         )
         ProcedureFactory(
@@ -1471,7 +1460,7 @@ class TestAPIScots:
         self,
         perimetre: list | None = None,
         collectivite: core_models.Collectivite | None = None,
-        procedure_status: core_models.EventCategory | None = None,
+        procedure_status: core_enums.EventCategory | None = None,
     ) -> dict[str, Any]:
         if perimetre is None:
             perimetre = [CommuneFactory()]
@@ -1487,19 +1476,18 @@ class TestAPIScots:
             "with_event": True,
         }
         if procedure_status:
-            params["with_event__category"] = procedure_status
+            params["with_event__event_type__category"] = procedure_status
         return params
 
     def _create_event(
         self,
-        category: core_models.EventCategory,
+        category: core_enums.EventCategory,
         procedure: core_models.Procedure,
         date: dt.datetime | None = None,
     ) -> None:
-        return procedure.event_set.create(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.doc_type][category][
-                0
-            ],
+        return EventFactory(
+            procedure=procedure,
+            event_type__category=category,
             date_evenement=date,
         )
 
@@ -1518,7 +1506,7 @@ class TestAPIScots:
             **self._default_procedure_factory_params(
                 perimetre=perimetre,
                 collectivite=collectivite_porteuse,
-                procedure_status=core_models.EventCategory.PRESCRIPTION,
+                procedure_status=core_enums.EventCategory.PRESCRIPTION,
             ),
             with_event__date_evenement=now - dt.timedelta(days=83),  # 2025-10-10
             for_snapshot=True,
@@ -1526,13 +1514,13 @@ class TestAPIScots:
         # pa_date_prescription
         self._create_event(
             procedure=ongoing_procedure,
-            category=core_models.EventCategory.PUBLICATION_PERIMETRE,
+            category=core_enums.EventCategory.PUBLICATION_PERIMETRE,
             date=now - dt.timedelta(days=51),  # 2025-11-11
         )
         # pa_date_prescription
         self._create_event(
             procedure=ongoing_procedure,
-            category=core_models.EventCategory.ARRET_DE_PROJET,
+            category=core_enums.EventCategory.ARRET_DE_PROJET,
             date=now - dt.timedelta(days=21),  # 2025-12-11
         )
         # pa_*
@@ -1541,7 +1529,7 @@ class TestAPIScots:
             **self._default_procedure_factory_params(
                 perimetre=perimetre,
                 collectivite=collectivite_porteuse,
-                procedure_status=core_models.EventCategory.APPROUVE,
+                procedure_status=core_enums.EventCategory.APPROBATION,
             ),
             with_event__date_evenement=now,
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-5e1baf8d6f10"),
@@ -1549,20 +1537,20 @@ class TestAPIScots:
         # pa_date_prescription
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.PRESCRIPTION,
+            category=core_enums.EventCategory.PRESCRIPTION,
             date=now - dt.timedelta(days=112),  # 2025-09-11
         )
         # pa_date_publication_perimetre
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.PUBLICATION_PERIMETRE,
+            category=core_enums.EventCategory.PUBLICATION_PERIMETRE,
             date=now - dt.timedelta(days=82),  # 2025-10-11
         )
 
         # pa_date_arret_projet
         self._create_event(
             procedure=approved_procedure,
-            category=core_models.EventCategory.ARRET_DE_PROJET,
+            category=core_enums.EventCategory.ARRET_DE_PROJET,
             date=now - dt.timedelta(days=51),  # 2025-11-11
         )
 
@@ -1589,13 +1577,13 @@ class TestAPIScots:
         now = timezone.now()
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(
-                procedure_status=core_models.EventCategory.FIN_ECHEANCE
+                procedure_status=core_enums.EventCategory.FIN_ECHEANCE
             ),
             with_event__date_evenement=now - dt.timedelta(days=30),
         )
         self._create_event(
             procedure=procedure,
-            type=core_models.EventCategory.APPROUVE,
+            type=core_enums.EventCategory.APPROBATION,
             date=now,
         )
         response = client.get(f"{reverse('api:scots')}")
@@ -1605,10 +1593,8 @@ class TestAPIScots:
     @pytest.mark.parametrize(
         "procedure_status",
         [
-            pytest.param(core_models.EventCategory.APPROUVE, id="approuve"),
-            pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"
-            ),
+            pytest.param(core_enums.EventCategory.APPROBATION, id="approuve"),
+            pytest.param(core_enums.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"),
         ],
     )
     @pytest.mark.parametrize("nb_communes", [3, 0])
@@ -1617,7 +1603,7 @@ class TestAPIScots:
         client: Client,
         django_assert_num_queries: DjangoAssertNumQueries,
         nb_communes: int,
-        procedure_status: dict[str, core_models.EventCategory],
+        procedure_status: dict[str, core_enums.EventCategory],
     ) -> None:
         perimetre = CommuneFactory.create_batch(nb_communes)
         ProcedureFactory(
@@ -1631,24 +1617,25 @@ class TestAPIScots:
         ):
             response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.APPROUVE and nb_communes != 0:
+        if (
+            procedure_status == core_enums.EventCategory.APPROBATION
+            and nb_communes != 0
+        ):
             assert result[0]["pa_nombre_communes"] == str(nb_communes)
-        elif procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        elif procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert result[0]["pc_nombre_communes"] == str(nb_communes)
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
-            pytest.param(core_models.EventCategory.APPROUVE, id="approuve"),
-            pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"
-            ),
+            pytest.param(core_enums.EventCategory.APPROBATION, id="approuve"),
+            pytest.param(core_enums.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"),
         ],
     )
     def test_noserie_procedure(
         self,
         client: Client,
-        procedure_status: dict[str, core_models.EventCategory],
+        procedure_status: dict[str, core_enums.EventCategory],
     ) -> None:
         ProcedureFactory(
             **self._default_procedure_factory_params(procedure_status=procedure_status),
@@ -1657,24 +1644,22 @@ class TestAPIScots:
 
         response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.APPROUVE:
+        if procedure_status == core_enums.EventCategory.APPROBATION:
             assert result[0]["pa_noserie_procedure"] == "12345"
-        elif procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        elif procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert result[0]["pc_noserie_procedure"] == "12345"
 
     @pytest.mark.parametrize(
         "procedure_status",
         [
-            pytest.param(core_models.EventCategory.APPROUVE, id="approuve"),
-            pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"
-            ),
+            pytest.param(core_enums.EventCategory.APPROBATION, id="approuve"),
+            pytest.param(core_enums.EventCategory.PUBLICATION_PERIMETRE, id="en_cours"),
         ],
     )
     def test_is_interdepartemental(
         self,
         client: Client,
-        procedure_status: dict[str, core_models.EventCategory],
+        procedure_status: dict[str, core_enums.EventCategory],
     ) -> None:
         perimetre = [
             CommuneFactory(departement__code_insee="84"),
@@ -1688,22 +1673,22 @@ class TestAPIScots:
 
         response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
-        if procedure_status == core_models.EventCategory.APPROUVE:
+        if procedure_status == core_enums.EventCategory.APPROBATION:
             assert result[0]["pa_scot_interdepartement"] == "True"
-        elif procedure_status == core_models.EventCategory.PUBLICATION_PERIMETRE:
+        elif procedure_status == core_enums.EventCategory.PUBLICATION_PERIMETRE:
             assert result[0]["pc_scot_interdepartement"] == "True"
 
     @pytest.mark.parametrize(
         ("procedure_status", "expected_filled_key", "expected_empty_key"),
         [
             pytest.param(
-                core_models.EventCategory.PUBLICATION_PERIMETRE,
+                core_enums.EventCategory.PUBLICATION_PERIMETRE,
                 "pc_objets",
                 "pa_objets",
                 id="ongoing_procedure",
             ),
             pytest.param(
-                core_models.EventCategory.APPROUVE,
+                core_enums.EventCategory.APPROBATION,
                 "pa_objets",
                 "pc_objets",
                 id="approved_procedure",
@@ -1725,7 +1710,7 @@ class TestAPIScots:
     @pytest.mark.django_db
     def test_with_topics(
         self,
-        procedure_status: core_models.EventCategory,
+        procedure_status: core_enums.EventCategory,
         expected_filled_key: str,
         expected_empty_key: str,
         procedure_topics: str,
@@ -1792,7 +1777,7 @@ class TestAPIScots:
             collectivite_porteuse=collectivite_porteuse_a,
             base_doc_type=core_enums.BaseDocumentType.SCOT,
             with_event=True,
-            with_event__category=core_models.EventCategory.APPROUVE,
+            with_event__event_type__category=core_enums.EventCategory.APPROBATION,
             with_perimetre=True,
             with_perimetre__list=[commune_a],
         )
@@ -1800,7 +1785,7 @@ class TestAPIScots:
             collectivite_porteuse=collectivite_porteuse_b,
             base_doc_type=core_enums.BaseDocumentType.SCOT,
             with_event=True,
-            with_event__category=core_models.EventCategory.APPROUVE,
+            with_event__event_type__category=core_enums.EventCategory.APPROBATION,
             with_perimetre=True,
             with_perimetre__list=[commune_b],
         )
@@ -1859,9 +1844,7 @@ class TestAPIScots:
             **self._default_procedure_factory_params(),
         )
         procedure.event_set.create(
-            type=core_models.EVENT_TYPE_BY_EVENT_CATEGORY[procedure.doc_type][
-                core_models.EventCategory.APPROUVE
-            ][0],
+            event_type__category=core_enums.EventCategory.APPROBATION,
             date_evenement=timezone.now() + approval_date_delay,  # 2026-07-04
         )
         with django_assert_num_queries(self.BASE_NUM_QUERIES):
@@ -2201,3 +2184,150 @@ class TestAPIUtils:
             ).get(pk=procedure.pk)
         assert hasattr(procedure, "concatenated_topics_as_string")
         assert procedure.concatenated_topics_as_string == "Feu de forêt,Trajectoire ZAN"
+
+
+@pytest.mark.django_db
+class TestCommunePlans:
+    def test_commune_sans_plans(self) -> None:
+        commune = CommuneFactory()
+        plans = CommunePlans(commune)
+
+        assert plans.code_etat_simplifie == "99"
+        assert plans.code_etat_complet == "9999"
+
+    @pytest.mark.parametrize(
+        ("plan_approuve", "plan_en_cours", "collectivite_attendue"),
+        [
+            (False, True, "200003333"),
+            (True, False, "200004444"),
+            (True, True, "200003333"),
+            (False, False, "13001"),
+        ],
+    )
+    @freeze_time("2024-12-01")
+    def test_collectivite_porteuse_selon_situation_plans(
+        self,
+        plan_approuve: bool,  # noqa: FBT001
+        plan_en_cours: bool,  # noqa: FBT001
+        collectivite_attendue: str,
+    ) -> None:
+        commune = CommuneFactory(code_insee="13001")
+
+        if plan_en_cours:
+            collectivite = CollectiviteFactory(siren="200003333")
+            procedure = ProcedureFactory(
+                base_doc_type=core_enums.BaseDocumentType.PLU,
+                collectivite_porteuse=collectivite,
+                with_perimetre=True,
+                with_perimetre__list=[commune],
+            )
+            EventFactory(
+                procedure=procedure,
+                event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+                date_evenement=timezone.now(),
+            )
+
+        if plan_approuve:
+            collectivite = CollectiviteFactory(siren="200004444")
+            procedure = ProcedureFactory(
+                base_doc_type=core_enums.BaseDocumentType.PLU,
+                collectivite_porteuse=collectivite,
+                with_perimetre=True,
+                with_perimetre__list=[commune],
+            )
+            EventFactory(
+                procedure=procedure,
+                event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+                date_evenement=timezone.now(),
+            )
+
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        siren_or_insee = (
+            plans.collectivite_porteuse.siren or plans.collectivite_porteuse.code_insee
+        )
+        assert siren_or_insee == collectivite_attendue
+
+    def test_collectivite_porteuse_code_insee(self) -> None:
+        commune = CommuneFactory(code_insee="13001")
+        procedure = ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse_id="12345",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            date_evenement=timezone.now(),
+        )
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == "12345"
+        assert plans.collectivite_porteuse_siren == ""
+
+        procedure.collectivite_porteuse = commune
+        procedure.save()
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == "13001"
+        assert plans.collectivite_porteuse_siren == ""
+
+        # If an ongoing procedure exist, it should come first.
+        procedure = ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse_id="54321",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            date_evenement=timezone.now(),
+        )
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == "54321"
+        assert plans.collectivite_porteuse_siren == ""
+
+    def test_collectivite_porteuse_siren(self) -> None:
+        commune = CommuneFactory(code_insee="13001")
+        procedure = ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse_id="123456789",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            date_evenement=timezone.now(),
+        )
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == ""
+        assert plans.collectivite_porteuse_siren == "123456789"
+
+        procedure.collectivite_porteuse = commune
+        procedure.save()
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == "13001"
+        assert plans.collectivite_porteuse_siren == ""
+
+        # If an ongoing procedure exist, it should come first.
+        procedure = ProcedureFactory(
+            base_doc_type=core_enums.BaseDocumentType.PLU,
+            collectivite_porteuse_id="987654321",
+            with_perimetre=True,
+            with_perimetre__list=[commune],
+        )
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            date_evenement=timezone.now(),
+        )
+        commune = core_models.Commune.objects.first()
+        plans = CommunePlans(commune)
+        assert plans.collectivite_porteuse_code_insee == ""
+        assert plans.collectivite_porteuse_siren == "987654321"
