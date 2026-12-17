@@ -1,7 +1,7 @@
 import Vue from 'vue'
-import { groupBy, uniq, uniqBy, orderBy } from 'lodash'
+import { groupBy, uniq } from 'lodash'
 
-export default ({ $collectiviteApi, $nuxtApi, $supabase, $dayjs, $procedure }, inject) => {
+export default ({ $collectiviteApi, $supabase, $dayjs, $procedureApi }, inject) => {
   Vue.filter('docType', function (procedure) {
     return procedure.doc_type
   })
@@ -9,30 +9,6 @@ export default ({ $collectiviteApi, $nuxtApi, $supabase, $dayjs, $procedure }, i
   inject('urbanisator', {
     isEpci (collectiviteId) {
       return collectiviteId.length > 5
-    },
-    async getProceduresForDept (departementCode) {
-      const { data } = await $supabase.from('procedures_perimetres')
-        .select('*, procedures!inner(*, doc_frise_events(*))')
-        .eq('departement', departementCode)
-        .is('procedures.archived', false)
-        .is('procedures.doc_frise_events.archived_at', null)
-        .throwOnError()
-      const groupedProceduresPerim = groupBy(data, e => e.procedure_id)
-      const procedures = data.map((e) => {
-        const enrichedProcedure = $procedure.enrichProcedureWithEvents(e.procedures)
-
-        return {
-          ...e,
-          approval_event: enrichedProcedure.approval_event,
-          last_event: enrichedProcedure.last_event,
-          perimetre: groupedProceduresPerim[e.procedure_id],
-          prescription_event: enrichedProcedure.prescription_event,
-          stop_event: enrichedProcedure.stop_event
-        }
-      })
-      const uniqProcedures = uniqBy(procedures, e => e.procedure_id)
-      const orderedProcedures = orderBy(uniqProcedures, e => e.last_event?.date_iso, ['desc'])
-      return orderedProcedures
     },
     async getProceduresPerimetre (procedures, collectiviteId) {
       const collectivitesCodes = uniq([
@@ -125,23 +101,6 @@ export default ({ $collectiviteApi, $nuxtApi, $supabase, $dayjs, $procedure }, i
       })
 
       return procedures
-    },
-    async getCollectivitesProcedures (codes) {
-      const { data: procedures } = await $supabase.rpc('procedures_by_collectivites', {
-        codes
-      })
-
-      const filteredProcedures = procedures.filter((p) => {
-        return p.type !== 'Abrogation' &&
-          !p.secondary_procedure_of &&
-          !p.archived &&
-        // The specific ID here is to prevent a duplicated created by sudocuh. This is suposed to be temporary for a demo.
-          p.id !== '760d88f0-008d-4505-98f6-a7a9a2ebaf61'
-      })
-
-      return this.parseProceduresStatus(
-        filteredProcedures.map(procedure => $procedure.enrichProcedureWithEvents(procedure))
-      )
     },
     async getProjects (collectiviteId) {
       try {

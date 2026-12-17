@@ -1,3 +1,4 @@
+import { PROCEDURE_DOC_TYPE, PROCEDURE_TYPE } from '~/plugins/procedure'
 
 export default ({ $djangoApi }, inject) => {
   const eventsTypesByDocumentType = {}
@@ -16,39 +17,27 @@ export default ({ $djangoApi }, inject) => {
   }
 
   inject('procedureEvent', {
-    getTypes (documentType) {
-      if (!documentType) {
+    getTypes (docType) {
+      if (!docType) {
         return []
       }
-      if (documentType.match(/i|H|M/)) {
-        return getEventTypesByDocumentType('PLU')
+      if (docType.match(/i|h|m/)) {
+        return getEventTypesByDocumentType(PROCEDURE_DOC_TYPE.PLU)
       }
-      switch (documentType) {
-        case 'PLU':
-        case 'POS':
-          return getEventTypesByDocumentType('PLU')
-        case 'SCOT':
-        case 'SD':
-          return getEventTypesByDocumentType('SCOT')
-        case 'CC':
-          return getEventTypesByDocumentType('CC')
+      switch (docType) {
+        case PROCEDURE_DOC_TYPE.PLU:
+        case PROCEDURE_DOC_TYPE.POS:
+          return getEventTypesByDocumentType(PROCEDURE_DOC_TYPE.PLU)
+        case PROCEDURE_DOC_TYPE.SCOT:
+        case PROCEDURE_DOC_TYPE.SD:
+          return getEventTypesByDocumentType(PROCEDURE_DOC_TYPE.SCOT)
+        case PROCEDURE_DOC_TYPE.CC:
+          return getEventTypesByDocumentType(PROCEDURE_DOC_TYPE.CC)
         default:
           return []
       }
     }
   })
-}
-
-export function getApprovalEvent (event) {
-  return !!event.is_valid && [
-    'Approbation du préfet',
-    'Arrêté de mise à jour',
-    'Arrêté du Maire ou du Préfet ou de l\'EPCI',
-    'Déclaration d\'intérêt général',
-    'Délibération d\'approbation',
-    'Délibération d\'approbation du conseil municipal ou communautaire',
-    'DUP emportant mise en compatibilité'
-  ].includes(event.type)
 }
 
 export function getLaunchEvent (eventType) {
@@ -63,54 +52,31 @@ export function getLaunchEvent (eventType) {
   ].includes(eventType)
 }
 
-export function getPrescriptionEvent (event) {
-  return !!event.is_valid && [
-    'Arrêté de lancement de la procédure',
-    'Délibération de l\'établissement public qui prescrit',
-    'Délibération de l\'Etablissement Public',
-    'Délibération de prescription du conseil métropolitain',
-    'Délibération de prescription du conseil municipal ou communautaire',
-    'Délibération de prescription du conseil municipal',
-    'Notification de modification(préfet, CR, CG...)',
-    'Notification du projet ou demande de DUP',
-    'Notification du projet ou demande de DUP (MECDU)',
-    'Prescription'
-  ].includes(event.type)
-}
-
 export function getProcedureEventsScope (procedure) {
   if (!procedure) {
     return 'aucun'
   }
   switch (procedure.type) {
-    case 'Elaboration':
-    case 'Révision':
-      return `pp${
-        procedure.current_perimetre.length > 1 && procedure.doc_type !== 'CC' ? 'i' : ''
-      }${
-        procedure.started_before_huwart_law ? '' : 'lh'
-      }`
-    case 'Mise à jour':
-      return 'mj'
-    case 'Mise en compatibilité':
+    case PROCEDURE_TYPE.AMENDMENT:
+      return procedure.startedBeforeHuwartLaw ? 'm' : 'mlh'
+    case PROCEDURE_TYPE.COMPATIBILITY:
       return 'mc'
-    case 'Modification':
-      return procedure.started_before_huwart_law ? 'm' : 'mlh'
-    case 'Modification simplifiée':
+    case PROCEDURE_TYPE.DEVELOPMENT:
+    case PROCEDURE_TYPE.REVISION:
+      return `pp${
+        procedure.towns.length > 1 && procedure.docType !== PROCEDURE_DOC_TYPE.CC ? 'i' : ''
+      }${
+        procedure.startedBeforeHuwartLaw ? '' : 'lh'
+      }`
+    case PROCEDURE_TYPE.SIMPLIFIED_AMENDMENT:
       return 'ms'
-    case 'Révision allégée (ou RMS)':
-    case 'Révision à modalité simplifiée ou Révision allégée':
-    case 'Révision simplifiée':
+    case PROCEDURE_TYPE.SIMPLIFIED_OR_STREAMLINED_REVISION:
+    case PROCEDURE_TYPE.SIMPLIFIED_REVISION:
+    case PROCEDURE_TYPE.STREAMLINED_REVISION:
       return 'rms'
+    case PROCEDURE_TYPE.UPDATE:
+      return 'mj'
     default:
       return 'aucun'
   }
-}
-
-export function getStopEvent (event) {
-  return !!event.is_valid && [
-    'Arrêt de projet',
-    'Délibération du conseil communautaire qui arrête le projet de PLU',
-    'Délibération qui arrête le projet de SCoT'
-  ].includes(event.type)
 }

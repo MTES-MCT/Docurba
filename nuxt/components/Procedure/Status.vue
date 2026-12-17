@@ -1,5 +1,6 @@
 <script>
 import { mdiCheckCircle } from '@mdi/js'
+import { displayProcedureStatus, PROCEDURE_STATUS } from '~/plugins/procedure'
 
 export default {
   props: {
@@ -17,14 +18,13 @@ export default {
   },
   computed: {
     elementClass () {
-      return this.value
-        ? `du-procedure-status--${
-          this.value.toLowerCase()
-            .normalize('NFKD')
-            .replace(/[^a-z ]+/g, '')
-            .replace(/\s+/g, '-')
-        }`
-        : undefined
+      return `du-procedure-status--${this.value}`
+    },
+    icon () {
+      return this.value === PROCEDURE_STATUS.OPPOSABLE
+    },
+    label () {
+      return displayProcedureStatus(this.value)
     }
   }
 }
@@ -36,12 +36,12 @@ export default {
     :class="elementClass"
   >
     <VIcon
-      v-if="value === 'Opposable'"
+      v-if="icon"
       x-small
     >
       {{ icons.mdiCheckCircle }}
     </VIcon>
-    {{ value }}
+    {{ label }}
   </div>
 </template>
 
@@ -63,33 +63,29 @@ export default {
 .du-procedure-status .v-icon {
   margin-left: -.1875rem;
 }
-.du-procedure-status--abandonne {
+.du-procedure-status--abandoned {
   background-color: #f6f6f6;
   color: #929292;
 }
-.du-procedure-status--abroge {
-  background-color: #ffe9e6;
-  color: #b34000;
-}
-.du-procedure-status--annule {
-  background-color: #ffe9e6;
-  color: #b34000;
-}
-.du-procedure-status--approuve {
+.du-procedure-status--approved {
   background-color: #c3fad5;
   color: #297254;
 }
-.du-procedure-status--caduc {
-  background-color: #f6f6f6;
-  color: #929292;
+.du-procedure-status--canceled {
+  background-color: #ffe9e6;
+  color: #b34000;
 }
-.du-procedure-status--en-cours {
+.du-procedure-status--in-planning {
+  background-color: #feecc2;
+  color: #6e445a;
+}
+.du-procedure-status--in-progress {
   background-color: #e9edfe;
   color: #2f4077;
 }
-.du-procedure-status--en-projet {
-  background-color: #feecc2;
-  color: #6e445a;
+.du-procedure-status--obsolete {
+  background-color: #f6f6f6;
+  color: #929292;
 }
 .du-procedure-status--opposable {
   background-color: #c3fad5;
@@ -98,9 +94,13 @@ export default {
 .du-procedure-status--opposable .v-icon {
   color: #18753c;
 }
-.du-procedure-status--precedent {
+.du-procedure-status--previous {
   background-color: #ededed;
   box-shadow: inset 0 0 0 .0625rem #ddd;
   color: #666;
+}
+.du-procedure-status--repealed {
+  background-color: #ffe9e6;
+  color: #b34000;
 }
 </style>

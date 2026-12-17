@@ -21,23 +21,13 @@
         <div class="d-flex align-center">
           <h1 class="text-h1">
             <!-- {{ procedure.doc_type }} de {{ collectivite.intitule }} -->
-            {{ $utils.formatProcedureName(procedure, collectivite) }}
+            {{ procedure.name }}
           </h1>
         </div>
       </v-col>
-      <v-col v-if="!procedure.project_id">
+      <v-col v-if="!procedure.projectId">
         <v-alert type="warning">
           Cette procédure n'a pas de projet associé.
-        </v-alert>
-      </v-col>
-      <v-col v-if="procedure.archived" cols="12">
-        <v-alert type="warning">
-          Cette procédure est archivée.
-          <span v-if="procedure.doublon_cache_de_id">
-            <nuxt-link :to="{name: 'frise-procedureId', params: {procedureId: procedure.doublon_cache_de_id}}">
-              Visiter la procédure canonique.
-            </nuxt-link>
-          </span>
         </v-alert>
       </v-col>
       <v-col v-if="!isProcedureReadOnly()" cols="12" class="mb-2">
@@ -59,7 +49,7 @@
         </v-btn>
         <FriseShareDialog
           v-if="isAdmin"
-          :document-name="$utils.formatProcedureName(procedure, collectivite)"
+          :document-name="procedure.name"
           :collaborators="toDisplayCollabs"
           :departement="collectivite.departementCode"
           :collectivite="collectivite"
@@ -154,7 +144,7 @@
               <v-col cols="3" class="my-6">
                 <SignalementProbleme class="mb-4" />
 
-                <v-alert v-if="procedure.from_sudocuh" type="info" dense text>
+                <v-alert v-if="procedure.sudocuhId" type="info" dense text>
                   Procédure débutée sur Sudocuh
                 </v-alert>
 
@@ -289,7 +279,7 @@ export default
       } else {
         if (!this.$user.id || !this.$user.profile?.verified) { return false }
 
-        const adminDept = _.uniq(this.procedure.procedures_perimetres.map(p => p.departement))
+        const adminDept = _.uniq(this.procedure.towns.map(p => p.departmentCode))
 
         if (this.$user.profile?.side === 'etat') {
           return adminDept.includes(this.$user.profile.departement) || this.canShare
@@ -303,7 +293,7 @@ export default
       if (this.$user.profile.side === 'ppa') {
         return false
       }
-      return this.isAdmin && !this.procedure.secondary_procedure_of
+      return this.isAdmin && !this.procedure.parentId
     },
     eventsStructurants () {
       return this.enrichedEvents.filter(e => e.eventType?.isStructuring)
@@ -349,7 +339,7 @@ export default
   },
   watch: {
     async procedure () {
-      this.eventTypes = await this.$procedureEvent.getTypes(this.procedure.doc_type)
+      this.eventTypes = await this.$procedureEvent.getTypes(this.procedure.docType)
     }
   },
   async mounted () {
@@ -367,28 +357,19 @@ export default
         }
       }
 
-      const {
-        data: procedure,
-        error: errorProcedure
-      } = await this.$supabase.from('procedures').select('*, secondary_procedure_of(id, project_id), procedures_perimetres(*)')
-        .eq('id', this.$route.params.procedureId).maybeSingle()
-
-      if (errorProcedure) { throw errorProcedure }
-
-      if (!procedure) {
+      try {
+        this.procedure = await this.$procedureApi.get(this.$route.params.procedureId)
+      } catch {
         this.loaded = true
         console.log('⚠️ 404')
         return
       }
-      this.procedure = procedure
-      console.log(' this.procedure: ', this.procedure)
-      this.procedure.project_id = this.procedure.project_id ?? this.procedure.secondary_procedure_of?.project_id
 
-      const perimetre = this.procedure.procedures_perimetres.filter(c => c.collectivite_type === 'COM')
+      const perimetre = this.procedure.towns.filter(c => c.type === 'COM')
       this.collectivite = await this.$collectiviteApi.getFromCode(
         perimetre.length === 1
-          ? perimetre[0].collectivite_code
-          : this.procedure.collectivite_porteuse_id,
+          ? perimetre[0].code
+          : this.procedure.territorialAuthorityCode,
         {
           avec_groupements: true,
           avec_membres: true
@@ -399,11 +380,11 @@ export default
       this.events = await this.$djangoApi.get(url, { procedure: this.$route.params.procedureId })
 
       this.collaborators = await this.$sharing.getCollaborators(this.procedure, this.collectivite)
-      if (this.procedure.project_id) {
-        const canShare = await this.$supabase.from('projects_sharing').select('id').eq('project_id', this.procedure.project_id).eq('user_email', this.$user.profile.email).eq('role', 'write_frise')
+      if (this.procedure.projectId) {
+        const canShare = await this.$supabase.from('projects_sharing').select('id').eq('project_id', this.procedure.projectId).eq('user_email', this.$user.profile.email).eq('role', 'write_frise')
         this.canShare = canShare.data.length > 0
       }
-      this.eventTypes = await this.$procedureEvent.getTypes(this.procedure.doc_type)
+      this.eventTypes = await this.$procedureEvent.getTypes(this.procedure.docType)
 
       this.loaded = true
     } catch (error) {
@@ -420,7 +401,7 @@ export default
     async removeCollabShared (toRemoveCollaborator) {
       const { error: errorDeleteCollab } = await this.$supabase.from('projects_sharing')
         .delete().eq('user_email', toRemoveCollaborator.email)
-        .eq('role', 'write_frise').eq('project_id', this.procedure.project_id).select()
+        .eq('role', 'write_frise').eq('project_id', this.procedure.projectId).select()
 
       this.$analytics({
         category: 'partage',
@@ -441,7 +422,7 @@ export default
       link.click()
     },
     isProcedureReadOnly () {
-      return this.procedure.archived || !this.procedure.project_id
+      return !this.procedure.projectId
     },
     scrollToStructurant (eventId) {
       if (eventId) {

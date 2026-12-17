@@ -27,7 +27,7 @@
                     <v-checkbox
                       v-model="overrideHuwartField"
                       :error-messages="errors"
-                      :label="`Cet évènement de lancement est ${procedure.started_before_huwart_law ? 'postérieur' : 'antérieur'} au 26 mai 2026 mais la procédure a été définie comme lancée ${procedure.started_before_huwart_law ? 'avant' : 'après'} le 26 mai 2026 lors de sa création. Cochez cette case pour changer la définition de cette procédure.`"
+                      :label="`Cet évènement de lancement est ${procedure.startedBeforeHuwartLaw ? 'postérieur' : 'antérieur'} au 26 mai 2026 mais la procédure a été définie comme lancée ${procedure.startedBeforeHuwartLaw ? 'avant' : 'après'} le 26 mai 2026 lors de sa création. Cochez cette case pour changer la définition de cette procédure.`"
                     />
                   </validation-provider>
                 </v-col>
@@ -164,7 +164,7 @@ export default {
     validDate () {
       return !this.event.dateEvenement ||
         !this.launchEvent ||
-        this.procedure.started_before_huwart_law === (
+        this.procedure.startedBeforeHuwartLaw === (
           new Date(this.event.dateEvenement) < new Date('2026-05-26')
         )
     },
@@ -179,7 +179,7 @@ export default {
           return
         }
 
-        const eventTypes = await this.$procedureEvent.getTypes(value.doc_type)
+        const eventTypes = await this.$procedureEvent.getTypes(value.docType)
         const eventTypeIdByName = {}
         eventTypes.forEach(({ id, name }) => {
           eventTypeIdByName[name] = id
@@ -242,7 +242,7 @@ export default {
 
         if (this.overrideHuwartField) {
           await this.$supabase.from('procedures').update({
-            started_before_huwart_law: !this.procedure.started_before_huwart_law
+            started_before_huwart_law: !this.procedure.startedBeforeHuwartLaw
           }).eq('id', this.procedure.id)
         }
 

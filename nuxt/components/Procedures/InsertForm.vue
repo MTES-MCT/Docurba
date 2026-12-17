@@ -76,6 +76,8 @@
                 filled
                 placeholder="Selectionner une option"
                 label="Type de document d'urbanisme"
+                item-text="text"
+                item-value="value"
                 :items="typesDu"
               />
             </validation-provider>
@@ -207,6 +209,7 @@
 import { mdiInformationOutline, mdiOpenInNew } from '@mdi/js'
 import { uniqBy } from 'lodash'
 import FormInput from '@/mixins/FormInput.js'
+import { displayProcedureDocType, displayProcedureType, PROCEDURE_DOC_TYPE, PROCEDURE_STATUS, PROCEDURE_TYPE } from '~/plugins/procedure'
 
 export default {
   name: 'AddProcedureForm',
@@ -280,8 +283,17 @@ export default {
       return this.typeDu === 'SCOT' ? 'competenceSCOT' : 'competencePLU'
     },
     typesDu () {
-      const multipleCommunesDUTypes = ['PLUi', 'PLUiH', 'PLUiM', 'PLUiHM', 'SCOT']
-      const singleCommuneDUTypes = ['CC', 'PLU']
+      const multipleCommunesDUTypes = [
+        PROCEDURE_DOC_TYPE.PLUI,
+        PROCEDURE_DOC_TYPE.PLUIH,
+        PROCEDURE_DOC_TYPE.PLUIM,
+        PROCEDURE_DOC_TYPE.PLUIHM,
+        PROCEDURE_DOC_TYPE.SCOT
+      ].map(value => ({ text: displayProcedureDocType(value), value }))
+      const singleCommuneDUTypes = [
+        PROCEDURE_DOC_TYPE.CC,
+        PROCEDURE_DOC_TYPE.PLU
+      ].map(value => ({ text: displayProcedureDocType(value), value }))
 
       if (!this.perimetre || !this.perimetre.length) {
         return [...singleCommuneDUTypes, ...multipleCommunesDUTypes]
@@ -293,33 +305,46 @@ export default {
     },
     typesProcedure () {
       if (this.procedureCategory === 'principale') {
-        return ['Elaboration', 'Révision'].map(value => ({
-          text: `${value} (${
+        return [
+          PROCEDURE_TYPE.DEVELOPMENT,
+          PROCEDURE_TYPE.REVISION
+        ].map(value => ({
+          text: `${displayProcedureType(value)} (${
             this.startedBeforeHuwartLaw ? 'antérieure' : 'postérieure'
           } à la loi Huwart)`,
           value
         }))
       }
 
-      return [
-        ...(
-          this.procedureParentDocType === 'CC'
-            ? []
-            : [
-                ...(
-                  this.startedBeforeHuwartLaw
-                    ? [
-                        'Révision à modalité simplifiée ou Révision allégée',
-                        { text: 'Modification (antérieure à la loi Huwart)', value: 'Modification' },
-                        'Modification simplifiée'
-                      ]
-                    : [{ text: 'Modification (postérieure à la loi Huwart)', value: 'Modification' }]
-                ),
-                'Mise en compatibilité'
-              ]
-        ),
-        'Mise à jour'
-      ].map(item => typeof item === 'string' ? { text: item, value: item } : item)
+      const itemsOrValues = []
+
+      if (this.procedureParentDocType !== PROCEDURE_DOC_TYPE.CC) {
+        if (this.startedBeforeHuwartLaw) {
+          itemsOrValues.push(
+            PROCEDURE_TYPE.SIMPLIFIED_OR_STREAMLINED_REVISION,
+            {
+              text: `${displayProcedureType(PROCEDURE_TYPE.AMENDMENT)} (antérieure à la loi Huwart)`,
+              value: PROCEDURE_TYPE.AMENDMENT
+            },
+            PROCEDURE_TYPE.SIMPLIFIED_AMENDMENT
+          )
+        } else {
+          itemsOrValues.push({
+            text: `${PROCEDURE_TYPE.AMENDMENT} (postérieure à la loi Huwart)`,
+            value: PROCEDURE_TYPE.AMENDMENT
+          })
+        }
+
+        itemsOrValues.push(PROCEDURE_TYPE.COMPATIBILITY)
+      }
+
+      itemsOrValues.push(PROCEDURE_TYPE.UPDATE)
+
+      return itemsOrValues.map(item =>
+        typeof item === 'string'
+          ? { text: displayProcedureType(item), value: item }
+          : item
+      )
     },
     procedureParentObj () {
       return this.proceduresParents?.find(e => e.id === this.procedureParent)
@@ -410,45 +435,39 @@ export default {
   },
   methods: {
     async getParentProcedures () {
-      const payload = {
-        is_principale: true,
-        status: ['opposable']
-      }
+      const procedures = await this.$procedureApi.list({
+        primary: true,
+        statuses: [PROCEDURE_STATUS.OPPOSABLE],
+        territorialAuthorityCodes: [this.collectivite.code]
+      })
 
-      if (this.collectivite.type !== 'COM') {
-        payload.collectivites_porteuses = [this.collectivite.code]
-      } else {
-        payload.communes_perimetre = [this.collectivite.code]
-      }
-
-      const procedures = await this.$djangoApi.get('/api-internes/procedures/', payload)
       return procedures.map(procedure => ({
         ...procedure,
         label: `${
             procedure.name
           }${
-            procedure.approval_date
-              ? ` - ${this.$dayjs(procedure.approval_date).format('DD/MM/YYYY')}`
+            procedure.approvalDate
+              ? ` - ${this.$dayjs(procedure.approvalDate).format('DD/MM/YYYY')}`
               : ''
           }`
       })).sort((a, b) => {
-        return new Date(b.approval_date) - new Date(a.approval_date)
+        return new Date(b.approvalDate) - new Date(a.approvalDate)
       })
     },
     async createProcedure () {
       this.loadingSave = true
 
       try {
-        const responseData = await this.$djangoApi.post('/api-internes/procedures/', {
-          collectiviteCode: this.collectivite.code,
-          perimetreCodes: this.perimetre,
+        const responseData = await this.$procedureApi.create({
           docType: this.typeDu,
+          nameDetails: this.nameComplement.trim(),
           number: this.numberProcedure,
-          nameComplement: this.nameComplement.trim(),
-          startedBeforeHuwartLaw: this.startedBeforeHuwartLaw,
-          topicsList: this.topics.map(e => e.value),
           otherTopicComment: this.topicOtherComment,
           parentId: this.procedureParent,
+          startedBeforeHuwartLaw: this.startedBeforeHuwartLaw,
+          territorialAuthorityCode: this.collectivite.code,
+          topicNames: this.topics.map(e => e.value),
+          townCodes: this.perimetre,
           type: this.typeProcedure
         })
         // TODO: ask Etienne to handle 400 errors when the API returns validation errors.
@@ -483,33 +502,33 @@ export default {
     async updateBaseName () {
       this.baseNameErrors = []
       const params = {
-        collectiviteCode: this.collectivite.code,
         docType: this.procedureCategory === 'principale'
           ? this.typeDu
           : this.procedureParentDocType,
-        number: this.procedureCategory === 'secondaire' || this.typeProcedure === 'Révision'
+        number: (
+          this.procedureCategory === 'secondaire' ||
+          this.typeProcedure === PROCEDURE_TYPE.REVISION
+        )
           ? this.numberProcedure || undefined
           : undefined,
         parentId: this.procedureParent || undefined,
-        perimetreCodes: (
+        territorialAuthorityCode: this.collectivite.code,
+        townCodes: (
           this.procedureParent
-            ? this.procedureParentObj.perimetre.map(({ code }) => code)
+            ? this.procedureParentObj.towns.map(({ code }) => code)
             : this.perimetre
         ) ?? [],
         type: this.typeProcedure
       }
 
       if (
-        params.collectiviteCode &&
-        params.perimetreCodes.length &&
         params.docType &&
+        params.territorialAuthorityCode &&
+        params.townCodes.length &&
         params.type
       ) {
         try {
-          this.baseName = (await this.$djangoApi.get(
-            '/api-internes/procedures/compute-name',
-            params
-          )).name
+          this.baseName = await this.$procedureApi.getName(params)
         } catch {
           this.baseName = ''
           this.baseNameErrors = ['Le calcul du nom a échoué']
