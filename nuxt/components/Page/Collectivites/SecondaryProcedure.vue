@@ -1,5 +1,6 @@
 <script>
 import { mdiArrowRight } from '@mdi/js'
+import { displayDate } from '~/plugins/utils'
 
 export default {
   props: {
@@ -13,6 +14,18 @@ export default {
       icons: {
         mdiArrowRight
       }
+    }
+  },
+  computed: {
+    displayedApprovalDate () {
+      return this.value.approvalDate
+        ? displayDate(this.value.approvalDate)
+        : ''
+    },
+    displayedPrescriptionDate () {
+      return this.value.prescriptionDate
+        ? displayDate(this.value.prescriptionDate)
+        : ''
     }
   }
 }
@@ -34,10 +47,10 @@ export default {
       </DUHeading>
       <DUList sm>
         <li v-if="value.prescriptionDate">
-          Prescrit le {{ value.prescriptionDate }}
+          Prescrit le {{ displayedPrescriptionDate }}
         </li>
         <li v-if="value.approvalDate">
-          Approuvé le {{ value.approvalDate }}
+          Approuvé le {{ displayedApprovalDate }}
         </li>
         <li v-if="!value.prescriptionDate || !value.approvalDate">
           &nbsp;
@@ -62,16 +75,11 @@ export default {
         <DUTag
           v-for="topic, index in value.topics"
           :key="index"
+          :title="topic.comment"
         >
-          {{ topic }}
+          {{ topic.name }}
         </DUTag>
       </DUGroup>
-      <DUText
-        v-if="value.topicDetails"
-        :rows="3"
-        sm
-        :value="value.topicDetails"
-      />
     </DUGroup>
   </DUCard>
 </template>

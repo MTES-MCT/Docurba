@@ -39,9 +39,7 @@ export default {
         this.$nuxt.setLayout('ddt')
       }
     })
-    const { data: procedure, error: errorProcedure } = await this.$supabase.from('procedures').select('id, owner_id').eq('id', this.$route.params.procedureId)
-    if (errorProcedure) { throw errorProcedure }
-    this.procedure = procedure[0]
+    this.procedure = await this.procedureApi.get(this.$route.params.procedureId)
 
     if (!this.$user.canUpdateProcedure()) {
       // eslint-disable-next-line no-console

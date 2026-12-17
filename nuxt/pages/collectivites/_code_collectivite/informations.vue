@@ -145,14 +145,14 @@ export default {
             <DUText v-if="department">
               Département&nbsp;: {{ department.name }} ({{ department.code }})
             </DUText>
-            <PageDepartementsCollectivitesTowns
+            <PageCollectivitesTowns
               v-if="territorialAuthority.members.length"
               v-model="membersActive"
               :label="label"
               :towns="territorialAuthority.members"
             >
               Périmètre&nbsp;: {{ territorialAuthority.members.length }} membre{{ territorialAuthority.members.length === 1 ? '' : 's' }}
-            </PageDepartementsCollectivitesTowns>
+            </PageCollectivitesTowns>
             <DUText v-if="residentsCount">
               Population&nbsp;: {{ residentsCount }} habitant{{ residentsCount === 1 ? '' : 's' }}
             </DUText>

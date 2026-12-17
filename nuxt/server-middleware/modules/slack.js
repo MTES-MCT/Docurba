@@ -1,18 +1,21 @@
-const userEnvironment = require('./userEnvironment.js')
 const axios = require('axios')
 const _ = require('lodash')
+const regions = require('../../assets/data/Regions.json')
+const { displayProcedureDocType, displayProcedureType, getProcedure } = require('../../plugins/procedure.js')
+const djangoApi = require('./django-api.js')
 const geo = require('./geo.js')
 const supabase = require('./supabase.js')
+const userEnvironment = require('./userEnvironment.js')
 
-function getPreposition() {
+function getPreposition () {
   const preposition = userEnvironment.messageProposition()
   return preposition ? preposition + ' ' : ''
 }
 const preposition = getPreposition()
 
 module.exports = {
-  shareProcedure ({ from, to, type, procedure, pac }) {
-    if (!process.env.SLACK_WEBHOOK )  {
+  shareProcedure ({ from, to, type, procedure }) {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -47,7 +50,7 @@ module.exports = {
     })
   },
   requestDepotActe (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -76,7 +79,7 @@ module.exports = {
     })
   },
   requestCollectiviteAccess (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -123,8 +126,49 @@ module.exports = {
       }
     })
   },
+  requestRegionAccess ({ regionCode, userId }) {
+    if (!process.env.SLACK_WEBHOOK) {
+      console.log('The SLACK_WEBHOOK environment variable is not defined.')
+
+      return
+    }
+
+    const region = regions.find(({ code }) => code === regionCode) || {
+      code: '',
+      iso: '',
+      name: ''
+    }
+
+    return axios({
+      url: process.env.SLACK_WEBHOOK,
+      method: 'post',
+      data: {
+        text: `Demande d'accès Région ${region.name} (${region.code})`,
+        blocks: [{
+          type: 'header',
+          text: {
+            type: 'plain_text',
+            text: `${preposition}Demande d'accès Région ${region.name} (${region.code})`
+          }
+        }, {
+          type: 'actions',
+          block_id: 'actions1',
+          elements: [{
+            type: 'button',
+            text: {
+              type: 'plain_text',
+              text: 'Valider cet utilisateur'
+            },
+            url: `${process.env.APP_URL}/_admin/users/profile/${userId}/change/`
+          }]
+        }, {
+          type: 'divider'
+        }]
+      }
+    })
+  },
   requestStateAgentAccess (userData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -178,7 +222,7 @@ module.exports = {
     })
   },
   requestPAC (userData, pacData) {
-    if (!process.env.SLACK_WEBHOOK )  {
+    if (!process.env.SLACK_WEBHOOK) {
       console.log('The SLACK_WEBHOOK environment variable is not defined.')
       return
     }
@@ -230,10 +274,7 @@ module.exports = {
     }
     const collectivitePorteuse = geo.getCollectivite(procedureData.collectivite_porteuse_id)
 
-    const { data: procedures } = await supabase.from('procedures').select('*')
-      .eq('id', eventData.procedure_id)
-
-    const procedure = procedures[0]
+    const procedure = await getProcedure(djangoApi, eventData.procedure_id)
 
     const { data: perim } = await supabase.from('procedures_perimetres').select('*')
       .eq('procedure_id', eventData.procedure_id)
@@ -261,7 +302,11 @@ module.exports = {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: `- Procedure: ${procedure.type} ${procedure.doc_type}`
+            text: `- Procedure: ${
+              displayProcedureType(procedure.type)
+            } ${
+              displayProcedureDocType(procedure.docType)
+            }`
           }
         },
         {

@@ -180,7 +180,7 @@
                 <div v-if="index < 2" class="d-flex align-center">
                   <div class="d-grid mr-auto" style="max-width:calc(100% - 16rem)">
                     <nuxt-link class="font-weight-bold text-decoration-none" :to="`/frise/${plan.id}`">
-                      {{ $utils.formatProcedureName(plan, item) }}
+                      {{ plan.name }}
                     </nuxt-link>
                     <div class="d-flex align-middle mt-1">
                       <ProcedureStatus
@@ -188,15 +188,19 @@
                         :value="plan.status"
                       />
                       <span v-if="plan.topics" class="ml-2">
-                        <ProceduresTopicChips :topics="plan.topics" :small="true" />
+                        <ProcedureTopic
+                          v-for="topic in plan.topics.filter(t => t.name !== 'other')"
+                          :key="topic.name"
+                          :value="topic"
+                        />
                       </span>
                     </div>
                   </div>
                   <div class="pl-8" style="width:8rem">
-                    {{ plan.prescription_event?.date_iso_formattee ?? '' }}
+                    {{ plan.prescriptionDate ? formatDate(plan.prescriptionDate) : '' }}
                   </div>
                   <div class="pl-8" style="width:8rem">
-                    {{ plan.approval_event?.date_iso_formattee ?? '' }}
+                    {{ plan.approvalDate ? formatDate(plan.approvalDate) : '' }}
                   </div>
                 </div>
                 <nuxt-link v-else-if="index === 2" class="font-weight-bold text-decoration-none" :to="`/ddt/${item.departementCode}/collectivites/${item.code}/${item.code.length > 5 ? 'epci' : 'commune'}`">
@@ -219,7 +223,7 @@
                 <div v-for="(scot, index) in item.scots" :key="scot.id" class="mb-4">
                   <div v-if="index < 2" class="d-grid">
                     <nuxt-link class="font-weight-bold text-decoration-none" :to="`/frise/${scot.id}`">
-                      {{ $utils.formatProcedureName(scot, item) }}
+                      {{ scot.name }}
                     </nuxt-link>
                     <div class="d-flex align-middle mt-1">
                       <ProcedureStatus
@@ -227,7 +231,11 @@
                         :value="scot.status"
                       />
                       <span v-if="scot.topics" class="ml-2">
-                        <ProceduresTopicChips :topics="scot.topics" :small="true" />
+                        <ProcedureTopic
+                          v-for="topic in scot.topics.filter(t => t.name !== 'other')"
+                          :key="topic.name"
+                          :value="topic"
+                        />
                       </span>
                     </div>
                   </div>
@@ -340,21 +348,25 @@
 import axios from 'axios'
 import dayjs from 'dayjs'
 import { partition } from 'lodash'
+import { PROCEDURE_DOC_TYPE, PROCEDURE_STATUS } from '~/plugins/procedure'
 
 const docVersion = '1.0'
 
 function statusOrder (status) {
   switch (status) {
-    case 'opposable':
+    case PROCEDURE_STATUS.OPPOSABLE:
       return 3
-    case 'en cours':
+    case PROCEDURE_STATUS.IN_PROGRESS:
       return 2
     default:
       return 1
   }
 }
 
-const SCOT_LIKE = ['SCOT', 'SD']
+const SCOT_LIKE = [
+  PROCEDURE_DOC_TYPE.SCOT,
+  PROCEDURE_DOC_TYPE.SD
+]
 
 export default {
   name: 'CollectiviteDU',
@@ -504,7 +516,9 @@ export default {
     })
     this.groupements = groupements
 
-    const procedures = await this.$urbanisator.getCollectivitesProcedures(communes.map(c => c.code))
+    const procedures = await this.$procedureApi.list({
+      territorialAuthorityCodes: communes.map(c => c.code)
+    })
 
     const enrichedCommunes = this.parseCommunes(communes, procedures)
     const enrichedGroups = this.parseGroupements(groupements, procedures)
@@ -553,30 +567,20 @@ export default {
     },
     parseCommunes (communes, procedures) {
       return communes.map((commune) => {
-        const communeProcedures = procedures.filter((procedure) => {
-          return !!procedure.procedures_perimetres.find((p) => {
-            return p.collectivite_code === commune.code
-          })
-        })
+        const communeProcedures = procedures.filter(({ towns }) =>
+          towns.some(({ code }) => code === commune.code)
+        )
 
-        const inContextProcedures = communeProcedures.map((procedure) => {
-          const isOpposableInContext = procedure.procedures_perimetres.find((p) => {
-            return p.collectivite_code === commune.code && p.opposable
-          })
-
-          const status = procedure.status === 'opposable' && !isOpposableInContext ? 'precedent' : procedure.status
-
-          return Object.assign({}, procedure, {
-            status,
-            order: statusOrder(status)
-          })
-        }).sort((a, b) => {
+        const inContextProcedures = communeProcedures.map(procedure => ({
+          ...procedure,
+          order: statusOrder(procedure.status)
+        })).sort((a, b) => {
           if (a.order < b.order) { return -1 }
           if (a.order > b.order) { return 1 }
           return 0
         }).reverse()
 
-        const [scots, plans] = partition(inContextProcedures, p => SCOT_LIKE.includes(p.doc_type))
+        const [scots, plans] = partition(inContextProcedures, p => SCOT_LIKE.includes(p.docType))
         return {
           ...commune,
           isNotValidated: true,
@@ -588,28 +592,25 @@ export default {
     parseGroupements (groupements, procedures) {
       return groupements.map((groupement) => {
         const communesCodes = groupement.membres_niveaux_inferieurs.map(m => m.code)
-        const groupementProcedures = procedures.filter((procedure) => {
-          return procedure.procedures_perimetres.map(p => p.collectivite_code).some((code) => {
-            return communesCodes.includes(code)
-          })
-        })
+        const groupementProcedures = procedures.filter(({ towns }) =>
+          towns.some(({ code }) => communesCodes.includes(code))
+        )
 
-        const inContextProcedures = groupementProcedures.map((procedure) => {
-          return Object.assign({}, procedure, {
-            order: statusOrder(procedure.status)
-          })
-        }).sort((a, b) => {
+        const inContextProcedures = groupementProcedures.map(procedure => ({
+          ...procedure,
+          order: statusOrder(procedure.status)
+        })).sort((a, b) => {
           if (a.order < b.order) { return -1 }
           if (a.order > b.order) { return 1 }
           return 0
         }).reverse()
 
-        const [scots, plans] = partition(inContextProcedures, p => SCOT_LIKE.includes(p.doc_type))
+        const [scots, plans] = partition(inContextProcedures, p => SCOT_LIKE.includes(p.docType))
 
         return {
           ...groupement,
           isNotValidated: true,
-          plans: plans.filter(p => p.procedures_perimetres.length > 1),
+          plans: plans.filter(p => p.towns.length > 1),
           scots
         }
       })
