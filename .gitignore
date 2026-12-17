@@ -117,6 +117,10 @@ exported_data/
 django/exports/*
 !django/exports/README.md
 
+# Imports
+django/imports/*
+!django/imports/README.md
+
 # Django's collected statics
 django/static/*
 # Django settings files

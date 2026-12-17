@@ -15,6 +15,7 @@ env.smart_cast = False
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 APPS_DIR = BASE_DIR / "docurba"
 EXPORTS_DIR = env.str("SCRIPT_EXPORT_PATH", default=f"{BASE_DIR}/exports")
+IMPORTS_DIR = env.str("IMPORTS_DIR", default=f"{BASE_DIR}/imports")
 
 SECRET_KEY = env.str("SECRET_KEY", default="local_secret_key")
 DEBUG = False
