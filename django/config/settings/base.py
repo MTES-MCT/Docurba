@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "docurba.surveys",
     "docurba.users",
     "docurba.api",
+    "docurba.geo",
     "docurba.history",
 ]
 
