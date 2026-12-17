@@ -49,7 +49,7 @@ export default {
   },
   computed: {
     visible () {
-      return this.ready && !this.dismissed
+      return this.ready && !this.dismissed && this.$user?.id
     }
   },
   mounted () {
