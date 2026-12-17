@@ -73,12 +73,12 @@ export default {
       }
     },
     async procedure () {
-      this.documentEvents = await this.$procedureEvent.getTypes(this.procedure.doc_type)
+      this.documentEvents = await this.$procedureEvent.getTypes(this.procedure.docType)
     }
   },
   async mounted () {
     console.log('this.eventType: ', this.eventType)
-    this.documentEvents = await this.$procedureEvent.getTypes(this.procedure.doc_type)
+    this.documentEvents = await this.$procedureEvent.getTypes(this.procedure.docType)
     const selectedEvent = this.documentEvents.find(event => event.name === this.eventType)
     console.log('selectedEvent: ', selectedEvent)
 

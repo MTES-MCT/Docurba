@@ -9,7 +9,7 @@ const djangoAxios = axios.create({
   })
 })
 
-module.exports = {
+export default {
   async get (path, params) {
     const { data } = await djangoAxios.get(path, { params })
 

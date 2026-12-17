@@ -14,8 +14,9 @@ export default ({ $axios, $user }, inject) => {
 
   inject('djangoApi', {
     async get (path, params) {
+      const headers = getRequestHeaders()
       const { data: responseData } = await djangoAxios.get(path, {
-        headers: getRequestHeaders(),
+        headers,
         params
       })
       if (responseData.results === undefined) {
@@ -27,7 +28,7 @@ export default ({ $axios, $user }, inject) => {
       if (responseData.num_pages > 1) {
         let nextUrl = responseData.next
         while (nextUrl !== null) {
-          const { data: response } = await $axios.get(nextUrl)
+          const { data: response } = await $axios.get(nextUrl, { headers })
           results.push(...response.results)
           nextUrl = response.next
         }
@@ -57,4 +58,27 @@ export default ({ $axios, $user }, inject) => {
       return data
     }
   })
+}
+
+export function toQueries ({ apiKey, apiParams, get, key, params }) {
+  if (!params[key]) {
+    return []
+  }
+  if (params[key].length < 100) {
+    return [get({
+      ...apiParams,
+      [apiKey]: params[key]
+    })]
+  }
+
+  const queries = []
+
+  for (let i = 0; i < params[key].length; i += 100) {
+    queries.push(get({
+      ...apiParams,
+      [apiKey]: params[key].slice(i, i + 100)
+    }))
+  }
+
+  return queries
 }

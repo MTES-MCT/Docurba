@@ -1,6 +1,8 @@
 const axios = require('axios')
 const _ = require('lodash')
 const regions = require('../../assets/data/Regions.json')
+const { displayProcedureDocType, displayProcedureType, getProcedure } = require('../../plugins/procedure.js')
+const djangoApi = require('./django-api.js')
 const geo = require('./geo.js')
 const supabase = require('./supabase.js')
 const userEnvironment = require('./userEnvironment.js')
@@ -272,10 +274,7 @@ module.exports = {
     }
     const collectivitePorteuse = geo.getCollectivite(procedureData.collectivite_porteuse_id)
 
-    const { data: procedures } = await supabase.from('procedures').select('*')
-      .eq('id', eventData.procedure_id)
-
-    const procedure = procedures[0]
+    const procedure = await getProcedure(djangoApi, eventData.procedure_id)
 
     const { data: perim } = await supabase.from('procedures_perimetres').select('*')
       .eq('procedure_id', eventData.procedure_id)
@@ -303,7 +302,11 @@ module.exports = {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: `- Procedure: ${procedure.type} ${procedure.doc_type}`
+            text: `- Procedure: ${
+              displayProcedureType(procedure.type)
+            } ${
+              displayProcedureDocType(procedure.docType)
+            }`
           }
         },
         {

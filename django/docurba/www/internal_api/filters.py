@@ -129,6 +129,7 @@ class EventFilter(filters.FilterSet):
 
 
 class ProcedureFilter(filters.FilterSet):
+    id = NoValidationMultipleFilter(field_name="id")
     communes_perimetre = NoValidationMultipleFilter(
         label="communes du périmètre", method="_communes_perimetre"
     )
@@ -158,6 +159,7 @@ class ProcedureFilter(filters.FilterSet):
     class Meta:
         model = core_models.Procedure
         fields = (
+            "id",
             "is_principale",
             "status",
             "communes_perimetre",

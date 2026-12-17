@@ -1,7 +1,9 @@
 <template>
   <VGlobalLoader v-if="!isLoaded" />
   <validation-observer v-else-if="(procedureCategory === 'principale' || (procedureCategory === 'secondaire' && proceduresParents && proceduresParents.length > 0))" :ref="`observerAddProcedure-${procedureCategory}`" v-slot="{ handleSubmit, invalid }">
-    <h4 class="font-weight-medium text-h2">Informations sur la procédure</h4>
+    <h4 class="font-weight-medium text-h2">
+      Informations sur la procédure
+    </h4>
     <form @submit.prevent="handleSubmit(createProcedure)">
       <v-container class="pa-0">
         <v-row>
@@ -52,6 +54,8 @@
                 filled
                 placeholder="Selectionner une option"
                 label="Type de document d'urbanisme"
+                item-text="text"
+                item-value="value"
                 :items="typesDu"
               />
             </validation-provider>
@@ -121,7 +125,9 @@
             </validation-provider>
           </v-col>
         </v-row>
-        <h4 class="font-weight-medium text-h2 mt-14 mb-2">Personnaliser le nom de la procédure</h4>
+        <h4 class="font-weight-medium text-h2 mt-14 mb-2">
+          Personnaliser le nom de la procédure
+        </h4>
         <div class="caption">
           Le nom n’a pas de valeur légale. Le personnaliser vous permet de mieux retrouver vos procédures dans Docurba.
         </div>
@@ -129,7 +135,7 @@
         <v-row>
           <v-col cols="6">
             <div class="mb-2 font-weight-bold">
-                1. Type de procédure<span v-if="numberProcedure">, numéro</span>, type de document<span v-if="typeDu !== 'SCOT'">, collectivité</span>
+              1. Type de procédure<span v-if="numberProcedure">, numéro</span>, type de document<span v-if="typeDu !== 'SCOT'">, collectivité</span>
             </div>
             <p class="pt-3 indigo--text text-caption">
               <v-icon color="primary">
@@ -144,7 +150,7 @@
             </template>
             <template v-else>
               {{ baseNameWithZoneName }}
-          </template>
+            </template>
           </v-col>
         </v-row>
         <template v-if="typeDu === 'SCOT'">
@@ -154,32 +160,31 @@
               <div class="mb-2 font-weight-bold">
                 2. Indiquez la zone
               </div>
-            <p class="pt-3 indigo--text text-caption">
-              <v-icon color="primary">
-                {{ icons.mdiInformationOutline }}
-              </v-icon>
-              Par défaut, nous proposons celui de la collectivité porteuse.<br>
-              Exemple de personnalisation : «&nbsp;BUCOPA&nbsp;» à la place de «&nbsp;SM Bugey côtière plaine de l'Ain&nbsp;».
-            </p>
+              <p class="pt-3 indigo--text text-caption">
+                <v-icon color="primary">
+                  {{ icons.mdiInformationOutline }}
+                </v-icon>
+                Par défaut, nous proposons celui de la collectivité porteuse.<br>
+                Exemple de personnalisation : «&nbsp;BUCOPA&nbsp;» à la place de «&nbsp;SM Bugey côtière plaine de l'Ain&nbsp;».
+              </p>
             </v-col>
             <v-col cols="6">
               <v-radio-group v-model="zoneName">
                 <v-radio
                   :label="collectivite.intitule"
                   :value="collectivite.intitule"
-                ></v-radio>
+                />
                 <v-radio
-                  label='Nom de zone personnalisé'
-                  value='custom'
-                >
-              </v-radio>
-              <v-text-field
-                v-if="customZoneNameSelected"
-                v-model="customZoneName"
-                label="nom de zone"
-                class="rounded-l-0 smaller-input-slot"
-                filled
-              />
+                  label="Nom de zone personnalisé"
+                  value="custom"
+                />
+                <v-text-field
+                  v-if="customZoneNameSelected"
+                  v-model="customZoneName"
+                  label="nom de zone"
+                  class="rounded-l-0 smaller-input-slot"
+                  filled
+                />
               </v-radio-group>
             </v-col>
           </v-row>
@@ -195,12 +200,13 @@
                 {{ icons.mdiInformationOutline }}
               </v-icon>
               <span v-show="postfixSectoriel">Précisez le titre de votre document sectoriel afin de l’identifier plus facilement dans Docurba.<br></span>
-              <!-- eslint-disable-next-line no-irregular-whitespace -->
               Exemple&nbsp;:&nbsp;«&nbsp;Reprise de la modification simplifiée n°1/pré-loi Huwart&nbsp;».
             </p>
           </v-col>
           <v-col cols="6">
-            <div class="mb-2">Complément du nom (optionnel)</div>
+            <div class="mb-2">
+              Complément du nom (optionnel)
+            </div>
             <v-text-field
               v-model="nameComplement"
               hide-details
@@ -208,7 +214,7 @@
               class="rounded-l-0 smaller-input-slot"
               placeholder="Précisez le titre de la procédure (optionnel)"
               filled
-              />
+            />
           </v-col>
         </v-row>
         <v-divider class="py-3 mt-6 mb-3" />
@@ -220,24 +226,23 @@
               color="purple"
               class="mb-0 text-caption"
             >
-              <!-- eslint-disable-next-line no-irregular-whitespace -->
               Comment s’affichera le nom dans Docurba
             </v-alert>
           </v-col>
           <v-col cols="12" class="mt-0 pt-0">
             <v-alert
+              v-if="completeName"
               dense
               text
               color="purple"
-              v-if="completeName"
             >
               {{ completeName }}
             </v-alert>
             <v-alert
+              v-if="baseNameErrors > 0"
               dense
               text
               type="error"
-              v-if="baseNameErrors > 0"
             >
               {{ baseNameErrors }}
             </v-alert>
@@ -299,6 +304,7 @@
 import { mdiInformationOutline, mdiOpenInNew } from '@mdi/js'
 import { uniqBy } from 'lodash'
 import FormInput from '@/mixins/FormInput.js'
+import { displayProcedureDocType, displayProcedureType, PROCEDURE_DOC_TYPE, PROCEDURE_STATUS, PROCEDURE_TYPE } from '~/plugins/procedure'
 
 export default {
   name: 'AddProcedureForm',
@@ -376,8 +382,17 @@ export default {
       return this.typeDu === 'SCOT' ? 'competenceSCOT' : 'competencePLU'
     },
     typesDu () {
-      const multipleCommunesDUTypes = ['PLUi', 'PLUiH', 'PLUiM', 'PLUiHM', 'SCOT']
-      const singleCommuneDUTypes = ['CC', 'PLU']
+      const multipleCommunesDUTypes = [
+        PROCEDURE_DOC_TYPE.PLUI,
+        PROCEDURE_DOC_TYPE.PLUIH,
+        PROCEDURE_DOC_TYPE.PLUIM,
+        PROCEDURE_DOC_TYPE.PLUIHM,
+        PROCEDURE_DOC_TYPE.SCOT
+      ].map(value => ({ text: displayProcedureDocType(value), value }))
+      const singleCommuneDUTypes = [
+        PROCEDURE_DOC_TYPE.CC,
+        PROCEDURE_DOC_TYPE.PLU
+      ].map(value => ({ text: displayProcedureDocType(value), value }))
 
       if (!this.perimetre || !this.perimetre.length) {
         return [...singleCommuneDUTypes, ...multipleCommunesDUTypes]
@@ -389,33 +404,46 @@ export default {
     },
     typesProcedure () {
       if (this.procedureCategory === 'principale') {
-        return ['Elaboration', 'Révision'].map(value => ({
-          text: `${value} (${
+        return [
+          PROCEDURE_TYPE.DEVELOPMENT,
+          PROCEDURE_TYPE.REVISION
+        ].map(value => ({
+          text: `${displayProcedureType(value)} (${
             this.startedBeforeHuwartLaw ? 'antérieure' : 'postérieure'
           } à la loi Huwart)`,
           value
         }))
       }
 
-      return [
-        ...(
-          this.procedureParentDocType === 'CC'
-            ? []
-            : [
-                ...(
-                  this.startedBeforeHuwartLaw
-                    ? [
-                        'Révision à modalité simplifiée ou Révision allégée',
-                        { text: 'Modification (antérieure à la loi Huwart)', value: 'Modification' },
-                        'Modification simplifiée'
-                      ]
-                    : [{ text: 'Modification (postérieure à la loi Huwart)', value: 'Modification' }]
-                ),
-                'Mise en compatibilité'
-              ]
-        ),
-        'Mise à jour'
-      ].map(item => typeof item === 'string' ? { text: item, value: item } : item)
+      const itemsOrValues = []
+
+      if (this.procedureParentDocType !== PROCEDURE_DOC_TYPE.CC) {
+        if (this.startedBeforeHuwartLaw) {
+          itemsOrValues.push(
+            PROCEDURE_TYPE.SIMPLIFIED_OR_STREAMLINED_REVISION,
+            {
+              text: `${displayProcedureType(PROCEDURE_TYPE.AMENDMENT)} (antérieure à la loi Huwart)`,
+              value: PROCEDURE_TYPE.AMENDMENT
+            },
+            PROCEDURE_TYPE.SIMPLIFIED_AMENDMENT
+          )
+        } else {
+          itemsOrValues.push({
+            text: `${PROCEDURE_TYPE.AMENDMENT} (postérieure à la loi Huwart)`,
+            value: PROCEDURE_TYPE.AMENDMENT
+          })
+        }
+
+        itemsOrValues.push(PROCEDURE_TYPE.COMPATIBILITY)
+      }
+
+      itemsOrValues.push(PROCEDURE_TYPE.UPDATE)
+
+      return itemsOrValues.map(item =>
+        typeof item === 'string'
+          ? { text: displayProcedureType(item), value: item }
+          : item
+      )
     },
     procedureParentObj () {
       return this.proceduresParents?.find(e => e.id === this.procedureParent)
@@ -519,47 +547,41 @@ export default {
   },
   methods: {
     async getParentProcedures () {
-      const payload = {
-        is_principale: true,
-        status: ['opposable']
-      }
+      const procedures = await this.$procedureApi.list({
+        primary: true,
+        statuses: [PROCEDURE_STATUS.OPPOSABLE],
+        territorialAuthorityCodes: [this.collectivite.code]
+      })
 
-      if (this.collectivite.type !== 'COM') {
-        payload.collectivites_porteuses = [this.collectivite.code]
-      } else {
-        payload.communes_perimetre = [this.collectivite.code]
-      }
-
-      const procedures = await this.$djangoApi.get('/api-internes/procedures/', payload)
       return procedures.map(procedure => ({
         ...procedure,
         label: `${
             procedure.name
           }${
-            procedure.approval_date
-              ? ` - ${this.$dayjs(procedure.approval_date).format('DD/MM/YYYY')}`
+            procedure.approvalDate
+              ? ` - ${this.$dayjs(procedure.approvalDate).format('DD/MM/YYYY')}`
               : ''
           }`
       })).sort((a, b) => {
-        return new Date(b.approval_date) - new Date(a.approval_date)
+        return new Date(b.approvalDate) - new Date(a.approvalDate)
       })
     },
     async createProcedure () {
       this.loadingSave = true
 
       try {
-        const responseData = await this.$djangoApi.post('/api-internes/procedures/', {
-          collectiviteCode: this.collectivite.code,
-          perimetreCodes: this.perimetre,
+        const responseData = await this.$procedureApi.create({
+          customZoneName: this.customZoneNameSelected ? this.customZoneName : '',
           docType: this.typeDu,
+          nameDetails: this.nameComplement.trim(),
           number: this.numberProcedure,
-          nameComplement: this.nameComplement.trim(),
-          startedBeforeHuwartLaw: this.startedBeforeHuwartLaw,
-          topicsList: this.topics.map(e => e.value),
           otherTopicComment: this.topicOtherComment,
           parentId: this.procedureParent,
-          type: this.typeProcedure,
-          customZoneName: this.customZoneNameSelected ? this.customZoneName : ''
+          startedBeforeHuwartLaw: this.startedBeforeHuwartLaw,
+          territorialAuthorityCode: this.collectivite.code,
+          topicNames: this.topics.map(e => e.value),
+          townCodes: this.perimetre,
+          type: this.typeProcedure
         })
         const procedureId = responseData.id
 
@@ -592,35 +614,35 @@ export default {
     async updateBaseName () {
       this.baseNameErrors = []
       const params = {
-        collectiviteCode: this.collectivite.code,
+        customZoneName: this.customZoneNameSelected ? this.customZoneName : '',
         docType: this.procedureCategory === 'principale'
           ? this.typeDu
           : this.procedureParentDocType,
-        number: this.procedureCategory === 'secondaire' || this.typeProcedure === 'Révision'
+        nameDetails: this.nameComplement,
+        number: (
+          this.procedureCategory === 'secondaire' ||
+          this.typeProcedure === PROCEDURE_TYPE.REVISION
+        )
           ? this.numberProcedure || undefined
           : undefined,
         parentId: this.procedureParent || undefined,
-        perimetreCodes: (
+        territorialAuthorityCode: this.collectivite.code,
+        townCodes: (
           this.procedureParent
-            ? this.procedureParentObj.perimetre.map(({ code }) => code)
+            ? this.procedureParentObj.towns.map(({ code }) => code)
             : this.perimetre
         ) ?? [],
-        type: this.typeProcedure,
-        nameComplement: this.nameComplement,
-        customZoneName: this.customZoneNameSelected ? this.customZoneName : ''
+        type: this.typeProcedure
       }
 
       if (
-        params.collectiviteCode &&
-        params.perimetreCodes.length &&
         params.docType &&
+        params.territorialAuthorityCode &&
+        params.townCodes.length &&
         params.type
       ) {
         try {
-          const results = (await this.$djangoApi.get(
-            '/api-internes/procedures/compute-name',
-            params
-          ))
+          const results = await this.$procedureApi.getName(params)
           this.baseName = results.shortName
           this.baseNameWithZoneName = results.shortNameWithZoneName
           this.completeName = results.name

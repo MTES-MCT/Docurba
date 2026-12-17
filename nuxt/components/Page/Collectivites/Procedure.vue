@@ -1,5 +1,6 @@
 <script>
 import { mdiArrowRight, mdiLock } from '@mdi/js'
+import { displayDate } from '~/plugins/utils'
 
 export default {
   props: {
@@ -59,6 +60,26 @@ export default {
         ? this.$route.query.details_procedures.split(',')
         : []
     },
+    displayedApprovalDate () {
+      return this.value.approvalDate
+        ? displayDate(this.value.approvalDate)
+        : ''
+    },
+    displayedLastEventDate () {
+      return this.value.lastEvent
+        ? displayDate(this.value.lastEvent.date)
+        : ''
+    },
+    displayedLastImpactfulEventDate () {
+      return this.value.lastImpactfulEvent
+        ? displayDate(this.value.lastImpactfulEvent.date)
+        : ''
+    },
+    displayedPrescriptionDate () {
+      return this.value.prescriptionDate
+        ? displayDate(this.value.prescriptionDate)
+        : ''
+    },
     privateCommentAvailable () {
       return !!this.value.privateComment && this.$user.canViewProcedureCommentFromSudocuh()
     },
@@ -106,9 +127,6 @@ export default {
     },
     sudocuhCommentAvailable () {
       return !!this.value.sudocuhComment && this.$user.canViewProcedureCommentFromSudocuh()
-    },
-    territorialAuthorityCode () {
-      return this.$route.params.code_collectivite || null
     },
     townsActive: {
       get () {
@@ -158,13 +176,13 @@ export default {
           </DUHeading>
           <DUDottedList sm>
             <li v-if="value.prescriptionDate">
-              Prescrit le {{ value.prescriptionDate }}
+              Prescrit le {{ displayedPrescriptionDate }}
             </li>
             <li v-if="value.approvalDate">
-              Approuvé le {{ value.approvalDate }}
+              Approuvé le {{ displayedApprovalDate }}
             </li>
-            <li v-if="value.lastStructuringEventDate">
-              Dernier événement clé le {{ value.lastStructuringEventDate }}&nbsp;:<em>&nbsp;{{ value.lastStructuringEventType }}</em>
+            <li v-if="value.lastImpactfulEvent">
+              Dernier événement clé le {{ displayedLastImpactfulEventDate }}&nbsp;:<em>&nbsp;{{ value.lastImpactfulEvent.name }}</em>
             </li>
           </DUDottedList>
         </DUGroup>
@@ -184,16 +202,11 @@ export default {
           <DUTag
             v-for="topic, index in value.topics"
             :key="index"
+            :title="topic.comment"
           >
-            {{ topic }}
+            {{ topic.name }}
           </DUTag>
         </DUGroup>
-        <DUText
-          v-if="value.topicDetails"
-          :rows="3"
-          sm
-          :value="value.topicDetails"
-        />
       </DUGroup>
       <DUGroup
         v-if="value.comment"
@@ -261,19 +274,19 @@ export default {
           start
         >
           <DUText
-            v-if="value.lastEventDate"
+            v-if="value.lastEvent"
             sm
           >
-            Dernier événement le {{ value.lastEventDate }}&nbsp;:<em>&nbsp;{{ value.lastEventType }}</em>
+            Dernier événement le {{ displayedLastEventDate }}&nbsp;:<em>&nbsp;{{ value.lastEvent.name }}</em>
           </DUText>
-          <PageDepartementsCollectivitesTowns
+          <PageCollectivitesTowns
             v-model="townsActive"
             :label="value.name"
             :towns="value.towns"
           >
             Périmètre de la procédure&nbsp;: {{ value.towns.length }} commune{{ value.towns.length === 1 ? '' : 's' }}
-          </PageDepartementsCollectivitesTowns>
-          <DUText v-if="value.startedBeforeHuwartLawVisible">
+          </PageCollectivitesTowns>
+          <DUText v-if="value.startedBeforeHuwartLaw">
             <em>Procédure antérieure à la loi Huwart</em>
           </DUText>
           <DUDottedList sm>
@@ -300,7 +313,7 @@ export default {
       v-if="value.procedures.length"
       #default
     >
-      <PageDepartementsCollectivitesSecondaryProcedure
+      <PageCollectivitesSecondaryProcedure
         v-for="procedure in value.procedures"
         :key="procedure.id"
         :value="procedure"

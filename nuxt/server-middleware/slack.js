@@ -5,11 +5,13 @@ const app = express()
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
+const { getProcedure } = require('../plugins/procedure.js')
 const sendgrid = require('./modules/sendgrid.js')
 const supabase = require('./modules/supabase.js')
 
 // modules
 const { requireProcedureSharable, requireStateAgent } = require('./modules/auth.js')
+const djangoApi = require('./modules/django-api.js')
 const slack = require('./modules/slack.js')
 const sharing = require('./modules/sharing.js')
 
@@ -96,9 +98,7 @@ app.post('/notify/frp_shared', async (req, res) => {
 
     let projectId = procedure.project_id
     if (!projectId) {
-      const { data: pp, error: errorGetProcedure } = await supabase.from('procedures').select('id, project_id').eq('secondary_procedure_of', procedure.id).single()
-      if (errorGetProcedure) { console.log('errorGetProcedure: ', errorGetProcedure) }
-      projectId = pp.project_id
+      projectId = (await getProcedure(djangoApi, procedure.id)).projectId
     }
 
     if (projectId) {

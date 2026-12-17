@@ -2,45 +2,6 @@ import regions from '@/assets/data/Regions.json'
 
 export default ({ app }, inject) => {
   const utils = {
-    formatProcedureName (procedure, collectivite) {
-      if (procedure.name) {
-        if (procedure.name_complement &&
-          !procedure.name.endsWith(procedure.name_complement) // do not display twice the name_complement when the name already includes it (old procedures)
-        ) {
-          return procedure.name + ' - ' + procedure.name_complement
-        }
-        return procedure.name
-      }
-      const isInter = procedure?.procedures_perimetres?.length > 1
-
-      let collectivitePorteuse = collectivite
-
-      if (
-        isInter &&
-        collectivite &&
-        procedure.collectivite_porteuse_id !== collectivitePorteuse?.code
-      ) {
-        collectivitePorteuse = [
-          ...collectivite.groupements,
-          ...collectivite.membres
-        ].find(e => e.code === procedure.collectivite_porteuse_id)
-      }
-
-      const parts = [
-        procedure.type,
-        procedure.numero,
-        procedure.doc_type +
-        (procedure.is_pluih && !procedure.doc_type.includes('H') ? 'H' : ''),
-        collectivitePorteuse?.intitule ?? ''
-      ].filter(Boolean)
-      const name = parts.join(' ')
-
-      if (procedure.name_complement) {
-        return name + ' - ' + procedure.name_complement
-      }
-
-      return name
-    },
     CREATOR_DOCURBA: { avatar: 'D', label: 'Docurba', color: 'primary', poste: 'Système' },
     CREATOR_SUDOCUH: { avatar: 'S', label: 'Sudocuh', color: '#3A3A3A', poste: 'Historique' },
     formatEventProfileToCreator (event) {

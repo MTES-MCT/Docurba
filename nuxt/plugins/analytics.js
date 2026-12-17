@@ -1,6 +1,6 @@
 import departements from '@/assets/data/INSEE/departements_small.json'
 
-export default ({ $supabase, $user, $collectiviteApi, app }, inject) => {
+export default ({ $supabase, $user, $collectiviteApi, $procedureApi, app }, inject) => {
   async function sendEvent (event) {
     const route = app.router.currentRoute
 
@@ -18,8 +18,7 @@ export default ({ $supabase, $user, $collectiviteApi, app }, inject) => {
     let region = null
 
     if (procedureId) {
-      const { data: procedures } = await $supabase.from('procedures').select('collectivite_porteuse_id').eq('id', procedureId)
-      collectiviteId = procedures[0].collectivite_porteuse_id
+      collectiviteId = (await $procedureApi.get(procedureId)).territorialAuthority?.code
     }
 
     if (projectId) {

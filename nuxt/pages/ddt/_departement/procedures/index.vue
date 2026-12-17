@@ -111,38 +111,38 @@
           </template>
 
           <!-- eslint-disable-next-line -->
-          <template #item.procedureName="{ item }">
+          <template #item.name="{ item }">
             <div class="d-flex align-center my-5">
-              <nuxt-link class="font-weight-bold text-decoration-none" :to="`/frise/${item.procedure_id}`">
-                {{ item.procedureName }}
+              <nuxt-link class="font-weight-bold text-decoration-none" :to="`/frise/${item.id}`">
+                {{ item.name }}
               </nuxt-link>
 
               <ProcedureStatus
-                class="ml-2"
                 v-if="item.status"
+                class="ml-2"
                 :value="item.status"
               />
             </div>
           </template>
 
           <!-- eslint-disable-next-line -->
-            <template #item.perimetre="{ item }">
-            <DashboardPerimetreDialog :perimetre="item.perimetre" :doc-name="item.procedureName" />
+            <template #item.towns="{ item }">
+            <DashboardPerimetreDialog :perimetre="item.towns" :doc-name="item.name" />
           </template>
 
           <!-- eslint-disable-next-line -->
-          <template #item.prescription_event="{ item }">
-            <span class="mention-grey--text">{{ item.prescription_event?.date_iso_formattee ?? '' }}</span>
+          <template #item.prescriptionDate="{ item }">
+            <span class="mention-grey--text">{{ item.displayedPrescriptionDate ?? '' }}</span>
           </template>
 
           <!-- eslint-disable-next-line -->
-          <template #item.stop_event="{ item }">
-            <span class="mention-grey--text">{{ item.stop_event?.date_iso_formattee ?? '' }}</span>
+          <template #item.approvalDate="{ item }">
+            <span class="mention-grey--text">{{ item.displayedApprovalDate ?? '' }}</span>
           </template>
 
           <!-- eslint-disable-next-line -->
-          <template #item.last_event="{ item }">
-            <span class="mention-grey--text">{{ item.last_event?.date_iso_formattee }} - {{ item.last_event?.type }}</span>
+          <template #item.lastEvent="{ item }">
+            <span class="mention-grey--text">{{ item.lastEvent?.displayedDate }} - {{ item.lastEvent?.name }}</span>
           </template>
         </v-data-table>
       </v-col>
@@ -152,7 +152,7 @@
 
 <script>
 import dayjs from 'dayjs'
-// import { AsyncParser } from '@json2csv/node'
+import { displayProcedureDocType, displayProcedureStatus, PROCEDURE_DOC_TYPE, PROCEDURE_STATUS } from '~/plugins/procedure'
 
 export default {
   name: 'ProceduresDepartement',
@@ -161,18 +161,32 @@ export default {
     return {
       referentiel: null,
       typeFilterItems: [{ text: 'Procédures principales', value: 'pp' }, { text: 'Procédures secondaires', value: 'ps' }],
-      documentFilterItems: ['CC', 'PLU', 'PLUi', 'PLUiH', 'PLUiHM', 'PLUiM', 'SCOT'].map(documentType => ({ text: documentType, value: documentType })),
+      documentFilterItems: [
+        PROCEDURE_DOC_TYPE.CC,
+        PROCEDURE_DOC_TYPE.PLU,
+        PROCEDURE_DOC_TYPE.PLUI,
+        PROCEDURE_DOC_TYPE.PLUIH,
+        PROCEDURE_DOC_TYPE.PLUIHM,
+        PROCEDURE_DOC_TYPE.PLUIM,
+        PROCEDURE_DOC_TYPE.SCOT
+      ].map(value => ({
+        text: displayProcedureDocType(value),
+        value
+      })),
       statusFilterItems: [
-        { text: 'Abandonné', value: 'abandon' },
-        { text: 'Abrogé', value: 'abroge' },
-        { text: 'Annulé', value: 'annule' },
-        { text: 'Approuvé', value: 'approuve' },
-        { text: 'Caduc', value: 'caduc' },
-        { text: 'En cours', value: 'en cours' },
-        { text: 'En projet', value: 'en projet' },
-        { text: 'Opposable', value: 'opposable' },
-        { text: 'Précédent', value: 'precedent' }
-      ],
+        PROCEDURE_STATUS.ABANDONED,
+        PROCEDURE_STATUS.REPEALED,
+        PROCEDURE_STATUS.CANCELED,
+        PROCEDURE_STATUS.APPROVED,
+        PROCEDURE_STATUS.OBSOLETE,
+        PROCEDURE_STATUS.IN_PROGRESS,
+        PROCEDURE_STATUS.IN_PLANNING,
+        PROCEDURE_STATUS.OPPOSABLE,
+        PROCEDURE_STATUS.PREVIOUS
+      ].map(value => ({
+        text: displayProcedureStatus(value),
+        value
+      })),
       rawProcedures: null
     }
   },
@@ -241,26 +255,26 @@ export default {
     },
     headers () {
       return [
-        { text: 'Nom', align: 'start', value: 'procedureName', filterable: true, width: '45%' },
-        { text: 'Périmètre', align: 'start', value: 'perimetre', filterable: false, width: '150px' },
-        { text: 'Prescrit le', value: 'prescription_event', filterable: false, width: '135px', sort: this.sortByDateIso },
-        { text: 'Arrêté le', value: 'stop_event', filterable: false, width: '135px', sort: this.sortByDateIso },
-        { text: 'Dernier évènement', value: 'last_event', filterable: false, sort: this.sortByDateIso }
+        { text: 'Nom', align: 'start', value: 'name', filterable: true, width: '45%' },
+        { text: 'Périmètre', align: 'start', value: 'towns', filterable: false, width: '150px' },
+        { text: 'Prescrit le', value: 'prescriptionDate', filterable: false, width: '135px', sort: this.sortByDate },
+        { text: 'Arrêté le', value: 'approvalDate', filterable: false, width: '135px', sort: this.sortByDate },
+        { text: 'Dernier évènement', value: 'lastEvent', filterable: false, sort: (a, b) => this.sortByDate(a?.date, b?.date) }
       ]
     },
     extendedSelectedDocumentsFilter () {
       return this.selectedDocumentsFilter.flatMap(docType =>
-        docType.startsWith('PLUi')
-          ? [docType, `PLUiS${docType.slice(4)}`]
+        docType.startsWith(PROCEDURE_DOC_TYPE.PLUI)
+          ? [docType, `${PROCEDURE_DOC_TYPE.PLUIS}${docType.slice(4)}`]
           : [docType]
       )
     },
     procedures () {
       const proceduresAndFilters = this.rawProcedures?.filter((e) => {
-        return e.procedures.created_at &&
-        this.extendedSelectedDocumentsFilter.includes(e.procedures.doc_type) &&
-          ((this.selectedTypesFilter.includes('pp') && e.procedures.is_principale) ||
-          (this.selectedTypesFilter.includes('ps') && !e.procedures.is_principale)) &&
+        return e.creationDate &&
+        this.extendedSelectedDocumentsFilter.includes(e.docType) &&
+          ((this.selectedTypesFilter.includes('pp') && !e.parentId) ||
+          (this.selectedTypesFilter.includes('ps') && e.parentId)) &&
           (!e.status || this.selectedStatusFilter.includes(e.status))
       })
       return proceduresAndFilters
@@ -271,36 +285,28 @@ export default {
       if (!this.$user.canViewSectionProcedures({ departement: this.$route.params.departement })) {
         this.$nuxt.context.redirect(302, '/')
       }
-      const promProcedures = await this.$urbanisator.getProceduresForDept(this.$route.params.departement)
-      const promCommunes = this.$djangoApi.get('/api-internes/communes/', {
-        departement: this.$route.params.departement
+      const procedures = await this.$procedureApi.list({
+        departmentCode: this.$route.params.departement
       })
-      const promGroupements = this.$collectiviteApi.list({
-        departement: this.$route.params.departement,
-        without_communes: true,
-        trouvable: true
-      })
+      this.rawProcedures = procedures.map((procedure) => {
+        const rawProcedure = { ...procedure }
 
-      const [rawProcedures, communes, groupements] = await Promise.all([promProcedures, promCommunes, promGroupements])
-      this.rawProcedures = rawProcedures.map((e) => {
-        let collectivitePorteuse
-        if (e.perimetre.length > 1) {
-          collectivitePorteuse = groupements.find(grp => grp.code === e.procedures.collectivite_porteuse_id)
-        } else {
-          collectivitePorteuse = communes.find(com => com.code === e.perimetre[0].collectivite_code)
+        if (procedure.approvalDate) {
+          rawProcedure.displayedApprovalDate = dayjs(procedure.approvalDate)
+            .format('DD/MM/YYYY')
+        }
+        if (procedure.prescriptionDate) {
+          rawProcedure.displayedPrescriptionDate = dayjs(procedure.prescriptionDate)
+            .format('DD/MM/YYYY')
+        }
+        if (procedure.lastEvent?.date) {
+          rawProcedure.lastEvent = {
+            ...procedure.lastEvent,
+            displayedDate: dayjs(procedure.lastEvent.date).format('DD/MM/YYYY')
+          }
         }
 
-        const procedureName = this.$utils.formatProcedureName({ ...e.procedures, procedures_perimetres: e.perimetre }, collectivitePorteuse)
-        if (e.prescription_event?.date_iso) {
-          e.prescription_event.date_iso_formattee = dayjs(e.prescription_event.date_iso).format('DD/MM/YYYY')
-        }
-        if (e.last_event?.date_iso) {
-          e.last_event.date_iso_formattee = dayjs(e.last_event.date_iso).format('DD/MM/YYYY')
-        }
-
-        const status = e.procedures.status === 'opposable' && !e.opposable ? 'precedent' : e.procedures.status
-
-        return { ...e, status, procedureName }
+        return rawProcedure
       })
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -329,8 +335,8 @@ export default {
         }
       })
     },
-    sortByDateIso (a, b) {
-      return dayjs(a?.date_iso || 0) - dayjs(b?.date_iso || 0)
+    sortByDate (a, b) {
+      return dayjs(a || 0) - dayjs(b || 0)
     }
   }
 }

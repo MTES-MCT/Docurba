@@ -39,16 +39,15 @@
           </v-row>
           <div v-else>
             <v-expansion-panels accordion flat class="dgd-exp-pan">
-              <template v-for="(versement) in versements">
-                <FriseDgdVersExpPanel
-                  :key="`versement-${versement.id}`"
-                  class="mb-4"
-                  :versement="versement"
-                  @delete="deleteVersement"
-                  @save-step="saveStep"
-                  @delete-step="deleteStep"
-                />
-              </template>
+              <FriseDgdVersExpPanel
+                v-for="(versement) in versements"
+                :key="`versement-${versement.id}`"
+                class="mb-4"
+                :versement="versement"
+                @delete="deleteVersement"
+                @save-step="saveStep"
+                @delete-step="deleteStep"
+              />
             </v-expansion-panels>
             <div v-if="showVersementForm">
               <div class="font-weight-bold typo--text mb-1">
@@ -160,10 +159,9 @@ export default
       const { data: versementsData } = await this.$supabase.from('versements')
         .select('*, etapes_versement(*)').eq('procedure_id', this.$route.params.procedureId).order('year', { ascending: false })
 
-      const { data: procedureData } = await this.$supabase.from('procedures')
-        .select('id, comment_dgd').eq('id', this.$route.params.procedureId)
-
-      this.generalComment = procedureData[0].comment_dgd
+      this.generalComment = (
+        await this.$procedureApi.get(this.$route.params.procedureId)
+      ).privateComment
       this.versements = versementsData
     },
     async deleteVersement (versement) {
