@@ -1,0 +1,28 @@
+"MOD","DATE_EFF","TYPECOM_AV","COM_AV","TNCC_AV","NCC_AV","NCCENR_AV","LIBELLE_AV","TYPECOM_AP","COM_AP","TNCC_AP","NCC_AP","NCCENR_AP","LIBELLE_AP"
+"33","1973-01-01","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COM","79079","0","MAULEON","Mauléon","Mauléon"
+"33","1973-01-01","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COMA","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+"33","1973-01-01","COM","79277","0","SAINT MARTIN DE SANZAY","Saint-Martin-de-Sanzay","Saint-Martin-de-Sanzay","COM","79277","0","SAINT MARTIN DE SANZAY","Saint-Martin-de-Sanzay",	"Saint-Martin-de-Sanzay"
+"33","1973-01-01","COM","80557","0","MONS EN CHAUSSEE","Mons-en-Chaussée","Mons-en-Chaussée","COM","80557","1","ESTREES MONS","Estrées-Mons","Estrées-Mons"
+"20","1946-03-21","","","","","","","COM","97423","4","TROIS BASSINS","Trois-Bassins","Les Trois-Bassins"
+"20","1945-09-17","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat"
+"20","1945-09-17","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat","COM","15268","2","ROUGET","Rouget","Le Rouget"
+"10","1945-03-01","COM","63109","2","RUBULE SUR MORGE","Rubule-sur-Morge","Le Rubule-sur-Morge","COM","63109","2","ROBULUS","Robulus-sur-Morgus","Le Rubulus-sur-Morgus"
+"10","1945-02-01","COM","63109","2","RUBULE","Rubule","Le Rubule","COM","63109","2","RUBULE SUR MORGE","Rubule-sur-Morge","Le Rubule-sur-Morge"
+"10","1945-01-01","COM","63108","2","CHEIX","Cheix","Le Cheix","COM","63108","2","CHEIX SUR MORGE","Cheix-sur-Morge","Le Cheix-sur-Morge"
+"10","1945-01-01","COM","63107","2","ASPRET","Aspret","Aspret","COM","63107","2","ASPRET-SARRAT","Aspret-Sarrat","Aspret-Sarrat"
+"31","1973-01-01","COM","79264","0","SAINT LEGER LES MELLE","Saint-Léger-lès-Melle","Saint-Léger-lès-Melle","COM","79264","0","SAINT LEGER DE LA MARTINIERE","Saint-Léger-de-la-Martinière","Saint-Léger-de-la-Martinière"
+
+"21","2024-01-01","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican","COM","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains",	"Beaumont-les-Nonains"
+
+"21","2024-01-01","COMD","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COM","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains"
+
+"21","2024-01-01","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican","COM","60694","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+
+"21","1992-01-01","COMA","79235","0","SAINT AMAND SUR SEVRE", "Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+"21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79079","0","MAULEON","Mauléon","Mauléon"
+"21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+
+"32","2019-01-01","COM","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COMD","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains"
+"32","2019-01-01","COM","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COM","60054","4",HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+"32","2019-01-01","COM","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+"32","2019-01-01","COM","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier","COMD","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier"
