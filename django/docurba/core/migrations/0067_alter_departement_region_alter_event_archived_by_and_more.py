@@ -68,6 +68,7 @@ class Migration(migrations.Migration):
             name="owner",
             field=models.ForeignKey(
                 null=True,
+                blank=True,
                 on_delete=django.db.models.deletion.RESTRICT,
                 related_name="procedures",
                 to="users.profile",

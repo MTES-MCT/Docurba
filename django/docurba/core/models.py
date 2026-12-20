@@ -442,6 +442,7 @@ class Procedure(models.Model):
         "users.Profile",
         models.RESTRICT,
         null=True,
+        blank=True,
         verbose_name="propriétaire",
         related_name="procedures",
     )

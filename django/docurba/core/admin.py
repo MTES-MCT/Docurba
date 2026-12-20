@@ -308,11 +308,10 @@ class ProjectSharingAdmin(admin.ModelAdmin):
 @admin.register(core_models.Procedure)
 class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
     readonly_fields = (
+        "doc_type",
         "id",
         "collectivite_porteuse_id",
         "from_sudocuh",
-        "base_doc_type",
-        "doc_type",
         "type",
         "parente",
         "status",
@@ -336,13 +335,13 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
         ("name", admin.EmptyFieldListFilter),
         ("name_complement", admin.EmptyFieldListFilter),
         ("archived", admin.BooleanFieldListFilter),
-        "doc_type",
         "type",
         "status",
         "vaut_PDM",
         "vaut_SCoT",
         "vaut_PLH",
         "started_before_huwart_law",
+        "doc_type",
         CollectiviteTypeFilter,
         TopicsFilter,
     )
@@ -368,12 +367,13 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
     )
     fields = [
         *autocomplete_fields,
-        *readonly_fields,
-        *raw_id_fields,
         "numero",
         "custom_zone_name",
         "name_complement",
         "soft_delete",
+        "base_doc_type",
+        *readonly_fields,
+        *raw_id_fields,
     ]
 
     def has_add_permission(self, request: object) -> bool:
