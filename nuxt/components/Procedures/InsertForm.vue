@@ -13,7 +13,7 @@
           </v-col>
         </v-row>
         <v-row>
-          <v-col cols="6">
+          <v-col cols="6" class="my-0 py-0">
             <validation-provider v-slot="{ errors }" name="Type de la procédure" rules="required">
               <v-select
                 v-model="typeProcedure"
@@ -27,7 +27,7 @@
               />
             </validation-provider>
           </v-col>
-          <v-col cols="6">
+          <v-col cols="6" class="my-0 py-0">
             <p class="pt-3">
               <v-icon color="primary">
                 {{ icons.mdiInformationOutline }}
@@ -44,7 +44,7 @@
           </v-col>
         </v-row>
         <v-row>
-          <v-col v-if="procedureCategory === 'principale'" cols="6">
+          <v-col v-if="procedureCategory === 'principale'" cols="6" class="my-0 py-0">
             <validation-provider v-slot="{ errors }" name="Type de document d'urbanisme" rules="required">
               <v-select
                 v-model="typeDu"
@@ -59,7 +59,7 @@
         </v-row>
         <v-row>
           <template v-if="procedureCategory === 'secondaire'">
-            <v-col cols="6">
+            <v-col cols="6" class="my-0 py-0">
               <validation-provider v-slot="{ errors }" name="Procédure parente" rules="required">
                 <v-select
                   v-model="procedureParent"
@@ -82,10 +82,10 @@
           </template>
         </v-row>
         <v-row v-if="procedureCategory === 'secondaire' || typeProcedure === 'Révision'">
-          <v-col cols="6" class="d-flex align-start">
+          <v-col cols="6" class="d-flex align-start my-0 py-0">
             <v-text-field v-model="numberProcedure" filled placeholder="Ex. 4" label="Numéro de procédure" />
           </v-col>
-          <v-col cols="6">
+          <v-col cols="6" class="my-0 py-0">
             <p>
               <v-icon color="primary">
                 {{ icons.mdiInformationOutline }}
@@ -119,6 +119,128 @@
                 label="Description de l’objet de la procédure"
               />
             </validation-provider>
+          </v-col>
+        </v-row>
+        <h4 class="font-weight-medium text-h2 mt-14 mb-2">Personnaliser le nom de la procédure</h4>
+        <div class="caption">
+          Le nom n’a pas de valeur légale. Le personnaliser vous permet de mieux retrouver vos procédures dans Docurba.
+        </div>
+        <v-divider class="py-3 mt-6" />
+        <v-row>
+          <v-col cols="6">
+            <div class="mb-2 font-weight-bold">
+                1. Type de procédure<span v-if="numberProcedure">, numéro</span>, type de document<span v-if="typeDu !== 'SCOT'">, collectivité</span>
+            </div>
+            <p class="pt-3 indigo--text text-caption">
+              <v-icon color="primary">
+                {{ icons.mdiInformationOutline }}
+              </v-icon>
+              Généré automatiquement à partir des éléments renseignés ci-dessus.
+            </p>
+          </v-col>
+          <v-col cols="6">
+            <template v-if="typeDu === 'SCOT'">
+              {{ baseName }}
+            </template>
+            <template v-else>
+              {{ baseNameWithZoneName }}
+          </template>
+          </v-col>
+        </v-row>
+        <template v-if="typeDu === 'SCOT'">
+          <v-divider class="py-3 mt-6" />
+          <v-row>
+            <v-col cols="6">
+              <div class="mb-2 font-weight-bold">
+                2. Indiquez la zone
+              </div>
+            <p class="pt-3 indigo--text text-caption">
+              <v-icon color="primary">
+                {{ icons.mdiInformationOutline }}
+              </v-icon>
+              Par défaut, nous proposons celui de la collectivité porteuse.<br>
+              Exemple de personnalisation : «&nbsp;BUCOPA&nbsp;» à la place de «&nbsp;SM Bugey côtière plaine de l'Ain&nbsp;».
+            </p>
+            </v-col>
+            <v-col cols="6">
+              <v-radio-group v-model="zoneName">
+                <v-radio
+                  :label="collectivite.intitule"
+                  :value="collectivite.intitule"
+                ></v-radio>
+                <v-radio
+                  label='Nom de zone personnalisé'
+                  value='custom'
+                >
+              </v-radio>
+              <v-text-field
+                v-if="customZoneNameSelected"
+                v-model="customZoneName"
+                label="nom de zone"
+                class="rounded-l-0 smaller-input-slot"
+                filled
+              />
+              </v-radio-group>
+            </v-col>
+          </v-row>
+        </template>
+        <v-divider class="py-3 mt-6" />
+        <v-row>
+          <v-col cols="6">
+            <div class="mb-2 font-weight-bold">
+              {{ typeDu === 'SCOT' ? '3' : '2' }}. Ajoutez un complément du nom
+            </div>
+            <p class="pt-3 indigo--text text-caption">
+              <v-icon color="primary">
+                {{ icons.mdiInformationOutline }}
+              </v-icon>
+              <span v-show="postfixSectoriel">Précisez le titre de votre document sectoriel afin de l’identifier plus facilement dans Docurba.<br></span>
+              <!-- eslint-disable-next-line no-irregular-whitespace -->
+              Exemple&nbsp;:&nbsp;«&nbsp;Reprise de la modification simplifiée n°1/pré-loi Huwart&nbsp;».
+            </p>
+          </v-col>
+          <v-col cols="6">
+            <div class="mb-2">Complément du nom (optionnel)</div>
+            <v-text-field
+              v-model="nameComplement"
+              hide-details
+              label="Complément du nom (optionnel)"
+              class="rounded-l-0 smaller-input-slot"
+              placeholder="Précisez le titre de la procédure (optionnel)"
+              filled
+              />
+          </v-col>
+        </v-row>
+        <v-divider class="py-3 mt-6 mb-3" />
+        <v-row>
+          <v-col cols="6" class="mb-0 pb-0">
+            <v-alert
+              dense
+              outlined
+              color="purple"
+              class="mb-0 text-caption"
+            >
+              <!-- eslint-disable-next-line no-irregular-whitespace -->
+              Comment s’affichera le nom dans Docurba
+            </v-alert>
+          </v-col>
+          <v-col cols="12" class="mt-0 pt-0">
+            <v-alert
+              dense
+              text
+              color="purple"
+              v-if="completeName"
+            >
+              {{ completeName }}
+            </v-alert>
+            <v-alert
+              dense
+              text
+              type="error"
+              v-if="baseNameErrors > 0"
+            >
+              {{ baseNameErrors }}
+            </v-alert>
           </v-col>
         </v-row>
         <DdtPerimeterCheckInput
