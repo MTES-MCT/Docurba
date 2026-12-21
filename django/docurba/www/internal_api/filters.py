@@ -154,10 +154,6 @@ class ProcedureFilter(filters.FilterSet):
     is_principale = filters.BooleanFilter(
         label="procédures principales", method="_is_parent"
     )
-    exclude_archived = filters.BooleanFilter(
-        label="exclure les procédures archivées",
-        method="_exclude_archived",
-    )
 
     class Meta:
         model = core_models.Procedure
@@ -252,8 +248,3 @@ class ProcedureFilter(filters.FilterSet):
         if value is None:
             return queryset
         return queryset.filter(parente__isnull=value)
-
-    def _exclude_archived(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
-        if value in [None, False]:
-            return queryset
-        return queryset.exclude(archived=True)

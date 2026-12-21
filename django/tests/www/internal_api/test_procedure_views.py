@@ -619,36 +619,6 @@ class TestProcedureList:
         assert response.json()["count"] == 1
         assert response.json()["results"][0]["id"] == str(delegated_town_procedure.pk)
 
-    def test_filter_archived(
-        self,
-        api_client_with_auth: SupabaseApiTestClient,
-    ) -> None:
-        _, communes, logged_in_profile = self._create_collectivite_perimetre_profile()
-        core_factories.ProcedureFactory(
-            with_perimetre=True, with_perimetre__list=[communes[0]], soft_delete=True
-        )
-        not_archived = core_factories.ProcedureFactory(
-            with_perimetre=True, with_perimetre__list=[communes[0]]
-        )
-        with api_client_with_auth(logged_in_profile) as api_client:
-            response = api_client.get(
-                f"{self.url}?{urlencode({'exclude_archived': True})}"
-            )
-        assert response.status_code == 200
-        assert response.json()["count"] == 1
-        assert response.json()["results"][0]["id"] == str(not_archived.pk)
-        with api_client_with_auth(logged_in_profile) as api_client:
-            response = api_client.get(
-                f"{self.url}?{urlencode({'exclude_archived': False})}"
-            )
-        assert response.status_code == 200
-        assert response.json()["count"] == 2
-
-        with api_client_with_auth(logged_in_profile) as api_client:
-            response = api_client.get(f"{self.url}")
-        assert response.status_code == 200
-        assert response.json()["count"] == 2
-
     def test_view_only_procedures_from_user_jurisdiction(
         self,
         api_client_with_auth: SupabaseApiTestClient,
@@ -1065,6 +1035,32 @@ class TestProcedureList:
             assert (
                 response.json()["results"][0]["perimetre"][i]["is_opposable"] == "False"
             )
+
+    def test_exclude_archived_procedures(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        procedure = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            soft_delete=True,
+        )
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["id"] == str(procedure.pk)
 
 
 @pytest.mark.django_db
