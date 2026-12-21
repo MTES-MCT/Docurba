@@ -829,3 +829,68 @@ class ProcedureSerializer(serializers.ModelSerializer):
         if error_msg:
             raise serializers.ValidationError(error_msg)
         return data
+
+
+class PublicProcedureSerializer(ReadOnlyModelSerializer):
+    id = serializers.CharField()
+    approvalDate = serializers.DateTimeField(source="date_approbation", allow_null=True)
+    prescriptionDate = serializers.DateTimeField(
+        source="date_prescription",
+        allow_null=True,
+    )
+    collectivite_porteuse = CollectiviteSerializer()
+    docType = serializers.ChoiceField(
+        choices=TypeDocument,
+        source="doc_type",
+        required=False,
+        allow_blank=True,
+    )
+    fromSudocuhID = serializers.CharField(
+        required=False, allow_blank=True, source="from_sudocuh"
+    )
+    lastEvent = ProcedureEventSerializer(
+        required=False, allow_null=True, source="last_event"
+    )
+    lastImpactfulEvent = ProcedureEventSerializer(
+        required=False,
+        allow_null=True,
+        source="last_impactful_event",
+    )
+    name = serializers.CharField(source="dynamic_name")
+    parentId = serializers.UUIDField(
+        source="parente_id", required=False, allow_null=True
+    )
+    number = serializers.CharField(allow_blank=True, source="numero")
+    perimetre = CommuneSerializer(many=True)
+    projectId = serializers.CharField(source="project_id")
+    startedBeforeHuwartLaw = serializers.BooleanField(
+        source="started_before_huwart_law", default=False
+    )
+    topics = ProcedureTopicSerializer(many=True, source="topics_through")
+
+    # Both
+    class Meta:
+        model = Procedure
+        fields = [
+            "id",
+            "parentId",
+            # Dates
+            "prescriptionDate",
+            "approvalDate",
+            "collectivite_porteuse",
+            "docType",
+            "fromSudocuhID",
+            # Events
+            "lastEvent",
+            "lastImpactfulEvent",
+            "name",
+            "projectId",
+            "number",
+            "perimetre",
+            "projectId",
+            "startedBeforeHuwartLaw",
+            "topics",
+            "status",
+            "type",
+        ]
+        depth = 4
