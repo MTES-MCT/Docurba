@@ -307,6 +307,7 @@ class ProjectSharingAdmin(admin.ModelAdmin):
 
 @admin.register(core_models.Procedure)
 class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
+    save_on_top = True
     readonly_fields = (
         "doc_type",
         "id",
@@ -320,9 +321,6 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
         "is_principale",
         "started_before_huwart_law",
         "archived",
-        "vaut_PDM",
-        "vaut_SCoT",
-        "vaut_PLH",
     )
     raw_id_fields = ("project",)
     autocomplete_fields = (
@@ -371,6 +369,9 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
         "custom_zone_name",
         "name_complement",
         "soft_delete",
+        "vaut_SCoT",
+        "vaut_PDM",
+        "vaut_PLH",
         "base_doc_type",
         *readonly_fields,
         *raw_id_fields,
