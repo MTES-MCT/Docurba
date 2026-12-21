@@ -102,7 +102,7 @@ export async function requireProcedureSharable (req, validate = () => true) {
   return profile
 }
 
-export async function requireRefRoles (req, roles, validate = () => true) {
+export async function requireRefRoles (req, ref, roles, validate = () => true) {
   const profile = await requireStateAgent(req, profile =>
     ['ddt', 'dreal'].includes(profile.poste) && validate(profile)
   )
@@ -110,8 +110,6 @@ export async function requireRefRoles (req, roles, validate = () => true) {
   if (profile.is_admin) {
     return profile
   }
-
-  const ref = req.body?.ref
 
   if (!ref) {
     throw new Error('Authentication failed')
