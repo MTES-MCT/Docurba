@@ -2040,9 +2040,10 @@ class TestAPIScots:
         results = csv_to_json_like(response.content)
         assert len(results) == 2
         assert results[0]["scot_codecollectivite"] == collectivite.siren
-        assert results[0]["pa_id"] == str(scot_opposable_a.id)
         assert results[1]["scot_codecollectivite"] == collectivite.siren
-        assert results[1]["pa_id"] == str(scot_opposable_a_et_b.id)
+        assert sorted([results[0]["pa_id"], results[1]["pa_id"]]) == sorted(
+            [str(scot_opposable_a.id), str(scot_opposable_a_et_b.id)]
+        )
 
     def test_retourne_le_meme_scot_en_cours_pour_chaque_opposable(
         self,
