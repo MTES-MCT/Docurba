@@ -1036,6 +1036,29 @@ class TestProcedureList:
                 response.json()["results"][0]["perimetre"][i]["is_opposable"] == "False"
             )
 
+    def test_serializer_owner_id(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            owner_id=logged_in_profile.pk,
+        )
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"][0]["ownerId"] == str(logged_in_profile.pk)
+
     def test_exclude_archived_procedures(
         self,
         api_client_with_auth: SupabaseApiTestClient,
