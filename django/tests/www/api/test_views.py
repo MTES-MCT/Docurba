@@ -1971,6 +1971,36 @@ class TestAPIScots:
         assert results[0]["scot_codecollectivite"] == collectivite_avec_scot.siren
         assert results[0]["pc_id"] == str(scot_en_cours.id)
 
+    def test_include_en_projet_publication_perimetre(self, client: Client) -> None:
+        collectivite_avec_scot = CollectiviteFactory()
+
+        scot_en_projet = ProcedureFactory(
+            collectivite_porteuse=collectivite_avec_scot,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+        )
+        EventFactory(
+            procedure=scot_en_projet,
+            event_type__category=core_enums.EventCategory.PUBLICATION_PERIMETRE,
+        )
+
+        scot_abandonne = ProcedureFactory(
+            collectivite_porteuse=collectivite_avec_scot,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+        )
+        EventFactory(
+            procedure=scot_abandonne,
+            event_type__category=core_enums.EventCategory.PUBLICATION_PERIMETRE,
+            event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
+        )
+
+        response = client.get(reverse("api:scots"))
+
+        results = csv_to_json_like(response.content)
+
+        assert len(results) == 1
+        assert results[0]["scot_codecollectivite"] == collectivite_avec_scot.siren
+        assert results[0]["pc_id"] == str(scot_en_projet.id)
+
     def test_ignore_procedures_archivees_ou_secondaires(self, client: Client) -> None:
         collectivite = CollectiviteFactory()
 
