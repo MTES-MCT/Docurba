@@ -24,6 +24,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -38,6 +39,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': '1cd65b57-7027-4aa5-8d19-333333333333',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -68,6 +70,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Aigremont',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -82,6 +85,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': '1cd65b57-7027-4aa5-8d19-555555555555',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -112,6 +116,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -126,6 +131,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -164,6 +170,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -178,6 +185,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': '1cd65b57-7027-4aa5-8d19-333333333333',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -212,6 +220,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -226,6 +235,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -260,6 +270,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Aigaliers',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -274,6 +285,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': '1cd65b57-7027-4aa5-8d19-333333333333',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -304,6 +316,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -318,6 +331,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -352,6 +366,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Bellegarde',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -366,6 +381,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -396,6 +412,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Fourques',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -410,6 +427,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -440,6 +458,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -454,6 +473,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -492,6 +512,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -506,6 +527,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -540,6 +562,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Bellegarde',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -554,6 +577,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -584,6 +608,7 @@
       'lastImpactfulEvent': None,
       'name': 'Élaboration 1 PLU Beaucaire',
       'number': '1',
+      'ownerId': None,
       'parentId': None,
       'perimetre': list([
         dict({
@@ -598,6 +623,7 @@
       ]),
       'prescriptionDate': None,
       'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'shareable': True,
       'startedBeforeHuwartLaw': False,
       'status': 'en cours',
       'topics': list([
@@ -646,6 +672,7 @@
         'lastImpactfulEvent': None,
         'name': "Élaboration 1 PLUi Syndicat mixte d'équipement de la commune de Beaucaire",
         'number': '1',
+        'ownerId': None,
         'parentId': None,
         'perimetre': list([
           dict({
@@ -696,6 +723,7 @@
         ]),
         'prescriptionDate': None,
         'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+        'shareable': True,
         'startedBeforeHuwartLaw': False,
         'status': 'en cours',
         'topics': list([
@@ -730,6 +758,7 @@
     'lastImpactfulEvent': None,
     'name': "Élaboration 1 PLUi Syndicat mixte d'équipement de la commune de Beaucaire",
     'number': '1',
+    'ownerId': None,
     'parentId': '1cd65b57-7027-4aa5-8d19-111111111111',
     'perimetre': list([
       dict({
@@ -780,6 +809,7 @@
     ]),
     'prescriptionDate': None,
     'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+    'shareable': True,
     'startedBeforeHuwartLaw': False,
     'status': None,
     'topics': list([

@@ -506,6 +506,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
         read_only=True,
         source="zone_name",
     )
+    ownerId = serializers.PrimaryKeyRelatedField(source="owner", read_only=True)
     # Write only fields
     perimetreCodes = serializers.ListField(
         write_only=True,
@@ -572,6 +573,8 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "approvalDate",
             "prescriptionDate",
             "fromSudocuhID",
+            "ownerId",
+            "shareable",
         ]
         write_only_fields = [
             "perimetreCodes",
