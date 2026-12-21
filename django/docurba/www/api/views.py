@@ -9,6 +9,7 @@ from rest_framework import generics
 
 from docurba.core.enums import (
     BaseDocumentType,
+    EventCategory,
     ProcedureStatusChoices,
     TypeCollectivite,
 )
@@ -452,7 +453,15 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
             # and any(commune.is_opposable(p) for commune in p.perimetre.all()) ???
         ]
         scots_en_cours = [
-            p for p in procedures if p.statut == ProcedureStatusChoices.EN_COURS
+            p
+            for p in procedures
+            if p.statut == ProcedureStatusChoices.EN_COURS
+            or (
+                p.statut == ProcedureStatusChoices.EN_PROJET
+                and (last_event := p.last_event())
+                and last_event.event_type.category
+                == EventCategory.PUBLICATION_PERIMETRE
+            )
         ]
 
         if len(scots_en_cours) > 1:
