@@ -268,14 +268,14 @@ class ProcedureViewSet(viewsets.ModelViewSet):
     filterset_class = custom_filters.ProcedureFilter
 
     def get_queryset(self):  # noqa: ANN201
-        procedures_qs = core_models.Procedure.objects
+        procedures_qs = core_models.Procedure.objects.exclude_archived()
         if not self.request.user.profile.is_admin:
             # This will change in the future.
             departements = [self.request.user.profile.departement.code_insee]
             if self.request.user.profile.departements:
                 departements.extend(self.request.user.profile.departements)
             departements = list(set(departements))
-            procedures_qs = core_models.Procedure.objects.filter(
+            procedures_qs = procedures_qs.filter(
                 models.Exists(
                     core_models.CommuneProcedure.objects.filter(
                         procedure=models.OuterRef("pk"),
