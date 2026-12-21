@@ -7,7 +7,7 @@ const { requireRefRoles } = require('./modules/auth.js')
 
 app.post('/help/pac', async (req, res) => {
   try {
-    await requireRefRoles(req, ['write'])
+    await requireRefRoles(req, req.body?.ref, ['write'])
   } catch (error) {
     return res.status(403).send({ message: error.message })
   }

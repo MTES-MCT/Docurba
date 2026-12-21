@@ -45,7 +45,7 @@ app.get('/:id', async (req, res) => {
 
 app.post('/:id/update', async (req, res) => {
   try {
-    await requireRefRoles(req, ['write'])
+    await requireRefRoles(req, req.params.id, ['write'])
   } catch (error) {
     return res.status(403).send({ message: error.message })
   }
