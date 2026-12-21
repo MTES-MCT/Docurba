@@ -1761,10 +1761,10 @@ class Commune(Collectivite):
         related_name="communes",
     )
     nouvelle = models.ForeignKey(
-        "self", models.DO_NOTHING, null=True, related_name="deleguee"
+        "self", models.DO_NOTHING, null=True, blank=True, related_name="deleguee"
     )
     procedures = models.ManyToManyField(
-        "self", models.DO_NOTHING, null=True, blank=True, related_name="deleguee"
+        Procedure, through="CommuneProcedure", related_name="perimetre"
     )
 
     objects = CommuneQuerySet.as_manager()
@@ -1970,6 +1970,7 @@ class CommuneProcedure(models.Model):  # noqa: DJ008
         on_delete=models.DO_NOTHING,
         related_name="procedures_through",
         null=True,
+        blank=True,
     )
     procedure = models.ForeignKey(
         Procedure, models.CASCADE, related_name="perimetre_through"
