@@ -439,6 +439,7 @@
       'pa_noserie_procedure': '',
       'pa_objets': '',
       'pa_scot_interdepartement': 'False',
+      'pa_statut': 'approuve',
       'pc_date_arret_projet': '2025-12-11',
       'pc_date_prescription': '2025-10-10',
       'pc_date_publication_perimetre': '2025-11-11',

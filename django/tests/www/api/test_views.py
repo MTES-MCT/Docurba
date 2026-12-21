@@ -2303,6 +2303,27 @@ class TestAPIScots:
         assert scot_en_cours.is_interdepartemental
         assert results[0]["pc_scot_interdepartement"] == "True"
 
+    @pytest.mark.parametrize(
+        "impact",
+        [
+            pytest.param(core_enums.ProcedureStatusChoices.APPROUVE, id="approuve"),
+            pytest.param(core_enums.ProcedureStatusChoices.OPPOSABLE, id="opposable"),
+        ],
+    )
+    def test_statut(
+        self,
+        client: Client,
+        impact: dict[str, core_enums.ProcedureStatusChoices],
+    ) -> None:
+        procedure = ProcedureFactory(
+            **self._default_procedure_factory_params(),
+        )
+        EventFactory(procedure=procedure, event_type__impact=impact)
+
+        response = client.get(reverse("api:scots"))
+        result = csv_to_json_like(response.content)
+        assert result[0]["pa_statut"] == impact
+
 
 @pytest.mark.django_db
 class TestAPIUtils:
