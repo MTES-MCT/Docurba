@@ -832,3 +832,45 @@
     'name': "Délibération d'approbation",
   })
 # ---
+# name: TestPublicProcedureList.test_list
+  list([
+    dict({
+      'approvalDate': None,
+      'collectivite_porteuse': dict({
+        'codeInsee': '',
+        'departementCode': '30',
+        'intercommunaliteCode': '',
+        'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
+        'regionCode': '76',
+        'siren': '253000020',
+        'type': 'SMO',
+      }),
+      'docType': 'PLU',
+      'fromSudocuhID': None,
+      'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
+      'lastEvent': None,
+      'lastImpactfulEvent': None,
+      'name': 'Élaboration 1 PLU Aix-en-Provence',
+      'number': '1',
+      'parentId': None,
+      'perimetre': list([
+        dict({
+          'code': '13001',
+          'departementCode': '13',
+          'intercommunaliteCode': '',
+          'intitule': 'Aix-en-Provence',
+          'is_opposable': 'False',
+          'regionCode': '93',
+          'type': 'COM',
+        }),
+      ]),
+      'prescriptionDate': None,
+      'projectId': 'fb48c069-33c6-4ed2-9db3-054e99ea7981',
+      'startedBeforeHuwartLaw': False,
+      'status': 'en projet',
+      'topics': list([
+      ]),
+      'type': 'Élaboration',
+    }),
+  ])
+# ---

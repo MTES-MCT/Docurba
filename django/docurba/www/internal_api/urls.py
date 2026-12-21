@@ -14,6 +14,9 @@ router.register(
 )
 router.register(r"types-evenement", views.EventTypeViewSet, basename="event_types")
 router.register(r"procedures", views.ProcedureViewSet, basename="procedures")
+router.register(
+    r"procedures-public", views.PublicProcedureViewSet, basename="procedures_public"
+)
 
 urlpatterns = [
     path(

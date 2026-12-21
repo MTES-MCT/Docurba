@@ -323,6 +323,49 @@ class ProcedureViewSet(viewsets.ModelViewSet):
         return NotImplementedError
 
 
+class PublicProcedureViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
+    """Vue publique des procédures en base."""
+
+    serializer_class = core_serializers.PublicProcedureSerializer
+    filterset_class = custom_filters.ProcedureFilter
+
+    def get_queryset(self):  # noqa: ANN201
+        return (
+            core_models.Procedure.objects.exclude_archived()
+            .defer(None)
+            .with_collectivite_porteuse_communes_adherentes_count()
+            .with_perimetre_without_deleguees_count()
+            .select_related(
+                "collectivite_porteuse",
+                "collectivite_porteuse__commune",
+            )
+            .prefetch_related(
+                models.Prefetch(
+                    "topics_through",
+                    core_models.ProcedureTopic.objects.select_related("topic"),
+                ),
+                models.Prefetch(
+                    "perimetre",
+                    core_models.Commune.objects.select_related(
+                        "departement",
+                        "departement__region",
+                        "intercommunalite",
+                    )
+                    .with_opposable()
+                    .order_by("code_insee"),
+                ),
+                models.Prefetch(
+                    "event_set",
+                    core_models.Event.objects.exclude_archived()
+                    .filter_public()
+                    .exclude(date_evenement=None)
+                    .select_related("event_type"),
+                ),
+            )
+            .order_by("pk")
+        )
+
+
 class ProcedureComputeName(PublicAPIView, generics.GenericAPIView):
     def get(self, request: Request, *args, **kwargs) -> Response:  # noqa: ANN002, ANN003, ARG002
         serializer = core_serializers.ProcedureNameSerializer(data=request.query_params)

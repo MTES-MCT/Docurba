@@ -1087,6 +1087,34 @@ class TestProcedureList:
 
 
 @pytest.mark.django_db
+class TestPublicProcedureList:
+    BASE_QUERIES = 5
+
+    @property
+    def url(self) -> str:
+        return reverse("internal_api:procedures_public-list")
+
+    def test_list(
+        self,
+        api_client: APIClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        snapshot: SnapshotAssertion,
+    ) -> None:
+        core_factories.ProcedureFactory(
+            with_perimetre=True,
+            with_perimetre__list=[core_factories.CommuneFactory(code_insee="13001")],
+            for_snapshot=True,
+        )
+        with (
+            django_assert_num_queries(self.BASE_QUERIES),
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert response.json()["count"] == 1
+        assert response.json()["results"] == snapshot()
+
+
+@pytest.mark.django_db
 class TestProcedureName:
     base_queries = 4
 
