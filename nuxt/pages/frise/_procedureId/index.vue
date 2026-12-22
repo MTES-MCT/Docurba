@@ -54,7 +54,7 @@
         >
           Ajouter une procédure secondaire
         </v-btn>
-        <v-btn v-if="($user?.id && isAdmin)" depressed nuxt color="primary" :to="{name: 'frise-procedureId-add', params: {procedureId: $route.params.procedureId}}">
+        <v-btn v-if="isAdmin || isPPADepartment" depressed nuxt color="primary" :to="{name: 'frise-procedureId-add', params: {procedureId: $route.params.procedureId}}">
           Ajouter un événement
         </v-btn>
         <FriseShareDialog
@@ -137,7 +137,7 @@
                     Aucun événement
                   </p>
                   <p>Cette procédure n’a pas encore reçu d’événement.</p>
-                  <v-btn v-if="$user?.id && isAdmin" depressed nuxt color="primary" :to="{name: 'frise-procedureId-add', params: {procedureId: $route.params.procedureId}}">
+                  <v-btn v-if="isAdmin || isPPADepartment" depressed nuxt color="primary" :to="{name: 'frise-procedureId-add', params: {procedureId: $route.params.procedureId}}">
                     Ajouter un événement
                   </v-btn>
                 </div>
@@ -158,7 +158,7 @@
                   Procédure débutée sur Sudocuh
                 </v-alert>
 
-                <template v-if="$user && $user.email && isAdmin">
+                <template v-if="isAdmin || isPPADepartment">
                   <div class="font-weight-bold">
                     Collaborateurs
                   </div>
@@ -276,11 +276,23 @@ export default
     }
   },
   computed: {
+    isPPADepartment () {
+      return (
+        this.$user?.profile.side === 'ppa' &&
+        !!this.collectivite && [
+          this.$user.profile.departement,
+          ...(this.$user.profile.departements ?? [])
+        ].filter(Boolean).includes(this.collectivite.departementCode)
+      )
+    },
     toDisplayCollabs () {
       return this.$sharing.excludeStaff(this.collaborators)
     },
     isAdmin () {
       console.log('this.$user.profile: ', this.$user)
+      if (!this.$user?.id || !this.procedure) {
+        return false
+      }
       if (this.$user.profile?.is_admin) { return true }
       if (this.procedure.shareable) {
         const userEmail = this.$user.email && this.$user.email.toLowerCase()
