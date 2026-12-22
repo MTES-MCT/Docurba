@@ -9,8 +9,8 @@
         {{ icons.mdiInformation }}
       </v-icon>
       <span>
-        Nous travaillons en équipe réduite jusqu'au {{ displayedToDate }}, nos délais de réponses pourraient donc être rallongés, merci de votre compréhension.<br>
-        Pensez à consulter notre <a href="https://docurba.crisp.help/fr/" target="_blank">Centre d'Aide</a>.
+        🎄 Nous travaillons en équipe réduite jusqu'au {{ displayedToDate }}, nos délais de réponses pourraient donc être rallongés, merci de votre compréhension.<br>
+        Pensez à consulter notre <a href="https://docurba.crisp.help/fr/" target="_blank">Centre d'Aide</a>. Bonnes fêtes de fin d'année&nbsp;!
       </span>
     </div>
   </div>
@@ -19,8 +19,8 @@
 <script>
 import { mdiInformation } from '@mdi/js'
 
-const HOLIDAY_FROM = '2026-08-07'
-const HOLIDAY_TO = '2026-08-28'
+const HOLIDAY_FROM = '2026-12-19'
+const HOLIDAY_TO = '2027-01-03'
 
 export default {
   name: 'HolidayBanner',
