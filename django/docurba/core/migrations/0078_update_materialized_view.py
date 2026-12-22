@@ -109,7 +109,7 @@ def drop_indexes() -> str:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0076_alter_adhesion_from_collectivite_and_more"),
+        ("core", "0077_alter_adhesion_from_collectivite_and_more"),
     ]
 
     operations = [

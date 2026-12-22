@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0075_commune_collectivite_ptr_uuid_and_more"),
+        ("core", "0076_commune_collectivite_ptr_uuid_and_more"),
     ]
 
     operations = [

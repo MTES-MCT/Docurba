@@ -5,7 +5,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0080_update_materialized_view"),
+        ("core", "0081_update_materialized_view"),
     ]
 
     operations = [

@@ -109,7 +109,7 @@ def drop_indexes() -> str:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0079_rename_cols"),
+        ("core", "0080_rename_cols"),
     ]
 
     operations = [
