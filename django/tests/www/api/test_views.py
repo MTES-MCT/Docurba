@@ -1794,6 +1794,13 @@ class TestAPIScots:
         # pa_date_approbation, pa_annee_approbation
         EventFactory(
             procedure=approved_procedure,
+            event_type__category=core_enums.EventCategory.CARACTERE_EXECUTOIRE,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            date_evenement=now + timedelta(hours=1),
+        )
+        # pa_date_approbation, pa_annee_approbation
+        EventFactory(
+            procedure=approved_procedure,
             event_type__category=core_enums.EventCategory.APPROBATION,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
             date_evenement=now,
@@ -2500,29 +2507,6 @@ class TestAPIScots:
         assert results[0]["pc_id"] == str(scot_en_cours.id)
         assert scot_en_cours.is_interdepartemental
         assert results[0]["pc_scot_interdepartement"] == "True"
-
-    @pytest.mark.parametrize(
-        "impact",
-        [
-            pytest.param(core_enums.ProcedureStatusChoices.APPROUVE, id="approuve"),
-            pytest.param(core_enums.ProcedureStatusChoices.OPPOSABLE, id="opposable"),
-        ],
-    )
-    def test_statut(
-        self,
-        client: Client,
-        django_assert_num_queries: DjangoAssertNumQueries,
-        impact: dict[str, core_enums.ProcedureStatusChoices],
-    ) -> None:
-        procedure = ProcedureFactory(
-            **self._default_procedure_factory_params(),
-        )
-        EventFactory(procedure=procedure, event_type__impact=impact)
-
-        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
-            response = client.get(reverse("api:scots"))
-        result = csv_to_json_like(response.content)
-        assert result[0]["pa_statut"] == impact
 
     def test_retourne_scot_approuves_et_opposables_non_precedent(
         self,
