@@ -1,25 +1,16 @@
-import csv
 import datetime as dt
-import uuid
-from datetime import timedelta
-from io import StringIO
 
 import pytest
 from django.conf import settings
 from django.core.management import call_command
-from django.db.models.functions import TruncYear
-from django.utils import timezone
-from pytest_django import DjangoAssertNumQueries
-from pytest_django.asserts import assertQuerySetEqual
 
-from docurba.core import enums as core_enums
 from docurba.core import models as core_models
 from docurba.geo import enums as geo_enums
 from docurba.geo import models as geo_models
 from tests.core import factories as core_factories
 
 
-@pytest.fixture()
+@pytest.fixture
 def departements():
     region = core_factories.RegionFactory(code_insee="2", nom="")
     departement_15 = core_factories.DepartementFactory(

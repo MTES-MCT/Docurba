@@ -1,15 +1,12 @@
 import csv
 import datetime as dt
 import logging
-from itertools import batched
-from math import ceil
 from pathlib import Path
 
 import pandas as pd
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
-from django.db import models, transaction
-from django.utils import timezone
+from django.db import models
 
 from docurba.geo import enums as geo_enums
 from docurba.geo import models as geo_models

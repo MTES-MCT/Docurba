@@ -6,48 +6,167 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('core', '0073_alter_event_auto_now'),
+        ("core", "0073_alter_event_auto_now"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Zone',
+            name="Zone",
             fields=[
-                ('id', models.UUIDField(db_default=django.contrib.postgres.functions.RandomUUID(), primary_key=True, serialize=False)),
-                ('code', models.CharField(max_length=50, verbose_name='code')),
-                ('name', models.CharField(max_length=50, verbose_name='nom')),
-                ('name_with_article', models.CharField(max_length=50, verbose_name='nom')),
-                ('name_type', models.CharField(choices=[('NO_ARTICLE_CONSONANT', 'charnière = DE'), ('NO_ARTICLE_VOWEL', "charnière = D'"), ('LE', 'charnière = DU'), ('LA', 'charnière = DE LA'), ('LES', 'charnière = DES'), ('L', "charnière = DE L'"), ('AUX', 'charnière = DES'), ('LAS', 'charnière = DE LAS'), ('LOS', 'charnière = DE LOS')], default='NO_ARTICLE_CONSONANT', verbose_name='Type de nom')),
-                ('type', models.CharField(choices=[('COM', 'Commune'), ('COMA', 'Commune associée'), ('COMD', 'Commune déléguée'), ('ARM', 'Arrondissement municipal')], default='COM', verbose_name='Type')),
-                ('ending_reason', models.CharField(blank=True, choices=[('NAME_UPDATE', 'Mise à jour du nom'), ('CREATION', 'Création ou défusion'), ('RESTORATION', 'Rétablissement (après une fusion-association)'), ('REMOVAL', 'Suppresion'), ('SIMPLE_MERGER', 'Fusion simple'), ('DELEGATION_MERGER', 'Fusion avec délégation (création de commune nouvelle et de COMD)'), ('ASSOCIATION_MERGER', "Fusion avec association (création d'une COMA)"), ('FROM_COMA_TO_MERGER', 'Transformation de la fusion association en fusion simple'), ('COMD_REMOVAL', 'Suppression de COMD'), ('DEPARTEMENT_UPDATE', 'Changement de code dû à un changement de département'), ('COUNTY_TOWN_UPDATE', 'Changement de code dû à un changement de chef-lieu'), ('FROM_COMA_TO_COMD', 'Transformation de COMA en COMD'), ('COMD_RESTORATION', 'Rétablissement de la COMD'), ('COMD_CREATION', 'Création de COMD')], verbose_name='Raison de la clôture')),
-                ('started_at', models.DateTimeField(verbose_name='date de début')),
-                ('ended_at', models.DateTimeField(blank=True, null=True, verbose_name='date de fin')),
-                ('departement', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='core.departement', verbose_name='département')),
+                (
+                    "id",
+                    models.UUIDField(
+                        db_default=django.contrib.postgres.functions.RandomUUID(),
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("code", models.CharField(max_length=50, verbose_name="code")),
+                ("name", models.CharField(max_length=50, verbose_name="nom")),
+                (
+                    "name_with_article",
+                    models.CharField(max_length=50, verbose_name="nom"),
+                ),
+                (
+                    "name_type",
+                    models.CharField(
+                        choices=[
+                            ("NO_ARTICLE_CONSONANT", "charnière = DE"),
+                            ("NO_ARTICLE_VOWEL", "charnière = D'"),
+                            ("LE", "charnière = DU"),
+                            ("LA", "charnière = DE LA"),
+                            ("LES", "charnière = DES"),
+                            ("L", "charnière = DE L'"),
+                            ("AUX", "charnière = DES"),
+                            ("LAS", "charnière = DE LAS"),
+                            ("LOS", "charnière = DE LOS"),
+                        ],
+                        default="NO_ARTICLE_CONSONANT",
+                        verbose_name="Type de nom",
+                    ),
+                ),
+                (
+                    "type",
+                    models.CharField(
+                        choices=[
+                            ("COM", "Commune"),
+                            ("COMA", "Commune associée"),
+                            ("COMD", "Commune déléguée"),
+                            ("ARM", "Arrondissement municipal"),
+                        ],
+                        default="COM",
+                        verbose_name="Type",
+                    ),
+                ),
+                (
+                    "ending_reason",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("NAME_UPDATE", "Mise à jour du nom"),
+                            ("CREATION", "Création ou défusion"),
+                            (
+                                "RESTORATION",
+                                "Rétablissement (après une fusion-association)",
+                            ),
+                            ("REMOVAL", "Suppresion"),
+                            ("SIMPLE_MERGER", "Fusion simple"),
+                            (
+                                "DELEGATION_MERGER",
+                                "Fusion avec délégation (création de commune nouvelle et de COMD)",
+                            ),
+                            (
+                                "ASSOCIATION_MERGER",
+                                "Fusion avec association (création d'une COMA)",
+                            ),
+                            (
+                                "FROM_COMA_TO_MERGER",
+                                "Transformation de la fusion association en fusion simple",
+                            ),
+                            ("COMD_REMOVAL", "Suppression de COMD"),
+                            (
+                                "DEPARTEMENT_UPDATE",
+                                "Changement de code dû à un changement de département",
+                            ),
+                            (
+                                "COUNTY_TOWN_UPDATE",
+                                "Changement de code dû à un changement de chef-lieu",
+                            ),
+                            ("FROM_COMA_TO_COMD", "Transformation de COMA en COMD"),
+                            ("COMD_RESTORATION", "Rétablissement de la COMD"),
+                            ("COMD_CREATION", "Création de COMD"),
+                        ],
+                        verbose_name="Raison de la clôture",
+                    ),
+                ),
+                ("started_at", models.DateTimeField(verbose_name="date de début")),
+                (
+                    "ended_at",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="date de fin"
+                    ),
+                ),
+                (
+                    "departement",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="core.departement",
+                        verbose_name="département",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'zone',
+                "verbose_name": "zone",
             },
         ),
         migrations.CreateModel(
-            name='ZoneThrough',
+            name="ZoneThrough",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('from_zone', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='to_zone_through', to='geo.zone', verbose_name='ancienne commune')),
-                ('to_zone', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='from_zone_through', to='geo.zone', verbose_name='nouvelle commune')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "from_zone",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="to_zone_through",
+                        to="geo.zone",
+                        verbose_name="ancienne commune",
+                    ),
+                ),
+                (
+                    "to_zone",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="from_zone_through",
+                        to="geo.zone",
+                        verbose_name="nouvelle commune",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Lien entre zones',
-                'verbose_name_plural': 'Liens entre zones',
-                'unique_together': {('from_zone', 'to_zone')},
+                "verbose_name": "Lien entre zones",
+                "verbose_name_plural": "Liens entre zones",
+                "unique_together": {("from_zone", "to_zone")},
             },
         ),
         migrations.AddField(
-            model_name='zone',
-            name='old_zones',
-            field=models.ManyToManyField(related_name='new_zones', through='geo.ZoneThrough', to='geo.zone', verbose_name='anciennes zones'),
+            model_name="zone",
+            name="old_zones",
+            field=models.ManyToManyField(
+                related_name="new_zones",
+                through="geo.ZoneThrough",
+                to="geo.zone",
+                verbose_name="anciennes zones",
+            ),
         ),
     ]
