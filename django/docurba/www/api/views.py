@@ -430,7 +430,11 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                     ).prefetch_related(
                         models.Prefetch(
                             "procedures", self.queryset_procedures(date_pivot)
-                        )
+                        ),
+                        models.Prefetch(
+                            "procedures_through__procedure",
+                            self.queryset_procedures(date_pivot),
+                        ),
                     ),
                 ),
             )
@@ -448,9 +452,11 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
         scots_approuves = [
             p
             for p in procedures
-            if p.statut
-            in [ProcedureStatusChoices.APPROUVE, ProcedureStatusChoices.OPPOSABLE]
-            # and any(commune.is_opposable(p) for commune in p.perimetre.all()) ???
+            if p.statut == ProcedureStatusChoices.APPROUVE
+            or (
+                p.statut == ProcedureStatusChoices.OPPOSABLE
+                and any(commune.is_opposable(p) for commune in p.perimetre.all())
+            )
         ]
         scots_en_cours = [
             p
