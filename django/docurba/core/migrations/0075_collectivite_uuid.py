@@ -50,7 +50,7 @@ def fill_old_from_collectivite_id(apps, schema_editor) -> None:  # noqa: ANN001,
 class Migration(migrations.Migration):
     atomic = False
     dependencies = [
-        ("core", "0073_alter_event_auto_now"),
+        ("core", "0074_procedure_custom_zone_name"),
     ]
 
     operations = [

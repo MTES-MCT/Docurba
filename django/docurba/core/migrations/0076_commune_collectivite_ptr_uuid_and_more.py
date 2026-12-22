@@ -107,7 +107,7 @@ def adhesion__fill_collectivite_uuid(apps, schema_director) -> None:  # noqa: AN
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0074_collectivite_uuid"),
+        ("core", "0075_collectivite_uuid"),
     ]
 
     operations = [

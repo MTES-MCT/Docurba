@@ -12,7 +12,7 @@ def commune__fill_collectivite_ptr(apps, schema_director) -> None:  # noqa: ANN0
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0078_alter_collectivite_id_alter_collectivite_old_id_and_more"),
+        ("core", "0079_alter_collectivite_id_alter_collectivite_old_id_and_more"),
     ]
 
     operations = [
