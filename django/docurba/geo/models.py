@@ -1,7 +1,8 @@
 import datetime as dt
 
 from django.contrib.postgres.functions import RandomUUID
-from django.db import models
+from django.core.exceptions import PermissionDenied
+from django.db import connection, models
 
 from docurba.geo import enums as geo_enums
 
@@ -43,6 +44,12 @@ class Zone(models.Model):
         verbose_name="anciennes zones",
         through="geo.ZoneThrough",
     )
+    flat_old_zones = models.ManyToManyField(
+        "self",
+        related_name="flat_new_zones",
+        through="geo.MaterializedViewFlatZone",
+        symmetrical=False,
+    )
 
     class Meta:
         verbose_name = "zone"
@@ -72,3 +79,86 @@ class ZoneThrough(models.Model):
 
     def __str__(self) -> str:
         return f"{self.pk}"
+
+
+class MaterializedViewFlatZoneQuerySet(models.QuerySet):
+    def create(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.model.READ_ONLY_EXCEPTION_MSG)
+
+    def bulk_create(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.model.READ_ONLY_EXCEPTION_MSG)
+
+    def bulk_update(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.model.READ_ONLY_EXCEPTION_MSG)
+
+    def delete(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.model.READ_ONLY_EXCEPTION_MSG)
+
+
+class MaterializedViewFlatZone(models.Model):
+    READ_ONLY_EXCEPTION_MSG = (
+        "MaterializedViewFlatZone is read only because it is a materialized view."
+        "Refresh the table with MaterializedViewFlatZone.refresh()"
+    )
+
+    id = models.UUIDField(primary_key=True, db_default=RandomUUID())
+    new_zone = models.ForeignKey(
+        "geo.Zone",
+        models.DO_NOTHING,
+        related_name="flat_old_zones_through",
+        verbose_name="Nouvelle zone",
+    )
+    old_zone = models.ForeignKey(
+        "geo.Zone",
+        models.DO_NOTHING,
+        related_name="flat_new_zones_through",
+        verbose_name="Ancienne zone",
+    )
+    new_zone_type = models.CharField(choices=geo_enums.ZoneType.choices)
+    old_zone_type = models.CharField(choices=geo_enums.ZoneType.choices)
+
+    objects = MaterializedViewFlatZoneQuerySet.as_manager()
+
+    class Meta:
+        db_table = "materialized_view_flat_zones"
+        managed = False
+        indexes = (
+            models.Index(
+                "new_zone",
+                name="new_zone_id_idx",
+                include=("old_zone_id",),
+            ),
+            models.Index(
+                "old_zone",
+                name="old_zone_id_idx",
+                include=("new_zone_id",),
+            ),
+            models.Index(
+                fields=["old_zone", "new_zone_type"],
+                name="old_zone_new_zone_type_idx",
+                include=("new_zone_id",),
+            ),
+            models.Index(
+                fields=["new_zone_id", "old_zone_type"],
+                name="new_zone_id_old_zone_type_idx",
+                include=("old_zone_id",),
+            ),
+            models.Index(
+                "new_zone_type",
+                name="new_zone_type_idx",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return str(self.id)
+
+    def save_base(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.READ_ONLY_EXCEPTION_MSG)
+
+    def delete(self, *args: list, **kwargs: dict) -> Exception:  # noqa: ARG002
+        raise PermissionDenied(self.READ_ONLY_EXCEPTION_MSG)
+
+    @classmethod
+    def refresh(cls) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(f"REFRESH MATERIALIZED VIEW {cls._meta.db_table}")
