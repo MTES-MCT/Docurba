@@ -2029,7 +2029,6 @@ class TestAPIScots:
 
         assert len(results) == 0
 
-    @pytest.mark.xfail(reason="TODO: conception in progress")
     def test_retourne_collectivites_distinctes(
         self,
         client: Client,
@@ -2048,7 +2047,7 @@ class TestAPIScots:
             )
             EventFactory(
                 procedure=scot_opposable,
-                event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+                event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
                 date_evenement=date_string,
             )
             scots_opposables.append(scot_opposable)
@@ -2093,7 +2092,6 @@ class TestAPIScots:
             in caplog.messages
         )
 
-    @pytest.mark.xfail(reason="TODO: conception in progress")
     def test_retourne_scot_opposables_des_qu_une_commune_considere_opposable(
         self,
         client: Client,
@@ -2112,7 +2110,7 @@ class TestAPIScots:
         now = timezone.now()
         EventFactory(
             procedure=scot_opposable_a,
-            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
             date_evenement=now,  # 2024-01-01
         )
 
@@ -2125,7 +2123,7 @@ class TestAPIScots:
         )
         EventFactory(
             procedure=scot_precedent_a,
-            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
             date_evenement=now - timedelta(days=25 * 365),  # 1999-01-01
         )
 
@@ -2138,7 +2136,7 @@ class TestAPIScots:
         )
         EventFactory(
             procedure=scot_opposable_a_et_b,
-            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
             date_evenement=now - timedelta(days=365),  # 2023-01-01
         )
 
@@ -2323,6 +2321,77 @@ class TestAPIScots:
         response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
         assert result[0]["pa_statut"] == impact
+
+    def test_retourne_scot_approuves_et_opposables_non_precedent(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        collectivite = CollectiviteFactory()
+        commune_a = CommuneFactory()
+
+        now = timezone.now()
+        scot_opposable_a = ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            type="A",
+            with_perimetre=True,
+            with_perimetre__list=[commune_a],
+        )
+        EventFactory(
+            procedure=scot_opposable_a,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            date_evenement=now,
+        )
+
+        scot_precedent_a = ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            type="B",
+            with_perimetre=True,
+            with_perimetre__list=[commune_a],
+        )
+        EventFactory(
+            procedure=scot_precedent_a,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            date_evenement=now - timedelta(days=25 * 365),
+        )
+
+        scot_approuve_a = ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            type="AA",
+            with_perimetre=True,
+            with_perimetre__list=[commune_a],
+        )
+        EventFactory(
+            procedure=scot_approuve_a,
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            date_evenement=now - timedelta(days=25 * 365),
+        )
+
+        scot_approuve_b = ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            base_doc_type=core_enums.BaseDocumentType.SCOT,
+            type="AB",
+            with_perimetre=True,
+            with_perimetre__list=[commune_a],
+        )
+        EventFactory(
+            procedure=scot_approuve_b,
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            date_evenement=now,
+        )
+
+        with django_assert_num_queries(9):
+            response = client.get(reverse("api:scots"))
+
+        results = csv_to_json_like(response.content)
+        assert len(results) == 3
+        assert all(r["scot_codecollectivite"] == collectivite.siren for r in results)
+        assert sorted(r["pa_id"] for r in results) == sorted(
+            [str(scot_opposable_a.id), str(scot_approuve_a.id), str(scot_approuve_b.id)]
+        )
 
 
 @pytest.mark.django_db
