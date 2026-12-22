@@ -1423,6 +1423,9 @@ class TestProcedureStatut:
                 == core_enums.ProcedureStatusChoices.APPROUVE
             )
 
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.APPROUVE
+
     @pytest.mark.django_db
     @freeze_time("2024-12-05")
     @pytest.mark.parametrize(
@@ -1470,6 +1473,13 @@ class TestProcedureStatut:
 
             assert procedure_with_events.statut == statut
 
+        procedure = (
+            core_models.Procedure.objects.with_date_pivot(now - jour_limite)
+            .with_last_event_impact()
+            .get()
+        )
+        assert procedure.last_event_impact == statut
+
     @pytest.mark.django_db
     @pytest.mark.parametrize(
         ("delta_jour", "statut"),
@@ -1507,6 +1517,9 @@ class TestProcedureStatut:
 
             assert procedure_with_events.statut == statut
 
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == statut
+
     @pytest.mark.django_db
     def test_principale_sans_evenement(
         self, django_assert_num_queries: DjangoAssertNumQueries
@@ -1526,6 +1539,11 @@ class TestProcedureStatut:
                 procedure_with_events.statut
                 == core_enums.ProcedureStatusChoices.EN_PROJET
             )
+
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.EN_PROJET
+        )
 
     @pytest.mark.django_db
     @freeze_time("2024-12-01")
@@ -1553,6 +1571,11 @@ class TestProcedureStatut:
                 procedure_with_events.statut
                 == core_enums.ProcedureStatusChoices.EN_PROJET
             )
+
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.EN_PROJET
+        )
 
     @pytest.mark.django_db
     @freeze_time("2024-12-01")
@@ -1604,6 +1627,11 @@ class TestProcedureStatut:
                 == core_enums.ProcedureStatusChoices.EN_PROJET
             )
 
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.EN_PROJET
+        )
+
 
 @pytest.mark.django_db
 class TestProcedureComputeStatus:
@@ -1616,6 +1644,10 @@ class TestProcedureComputeStatus:
         procedure = ProcedureFactory()
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.EN_PROJET
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.EN_PROJET
+        )
 
     def test_status_from_most_recent_impactful_event(self) -> None:
         now = timezone.now()
@@ -1632,6 +1664,10 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.OPPOSABLE
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.OPPOSABLE
+        )
 
     def test_event_after_pivot_ignored(self) -> None:
         now = timezone.now()
@@ -1648,6 +1684,12 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ABANDON
+        procedure = (
+            core_models.Procedure.objects.with_date_pivot(now - timedelta(days=30))
+            .with_last_event_impact()
+            .get()
+        )
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.ABANDON
 
     def test_archived_event_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -1662,6 +1704,8 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_invalid_event_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -1676,6 +1720,8 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_event_without_type_or_type_not_impactful_ignored(self) -> None:
         procedure = ProcedureFactory()
@@ -1695,6 +1741,8 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_event_without_date_ignored(self) -> None:
         now = timezone.now()
@@ -1712,6 +1760,8 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.ANNULE
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert procedure.last_event_impact == core_enums.ProcedureStatusChoices.ANNULE
 
     def test_without_impactful_event_returns_en_cours(self) -> None:
         procedure = ProcedureFactory()
@@ -1721,6 +1771,10 @@ class TestProcedureComputeStatus:
         )
 
         assert procedure.compute_status() == core_enums.ProcedureStatusChoices.EN_PROJET
+        procedure = core_models.Procedure.objects.with_last_event_impact().get()
+        assert (
+            procedure.last_event_impact == core_enums.ProcedureStatusChoices.EN_PROJET
+        )
 
 
 @pytest.mark.django_db

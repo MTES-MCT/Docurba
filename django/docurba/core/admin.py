@@ -305,6 +305,19 @@ class ProjectSharingAdmin(admin.ModelAdmin):
         return super().get_queryset(request).select_related("project", "shared_by")
 
 
+class ProcedureStatusFilter(admin.SimpleListFilter):
+    title = "Statut"
+    parameter_name = "status"
+
+    def lookups(self, request, model_admin) -> list[tuple[str, Any]]:
+        return core_enums.ProcedureStatusChoices.choices
+
+    def queryset(self, request, queryset) -> models.QuerySet[Any]:
+        if not self.value():
+            return queryset
+        return queryset.with_last_event_impact().filter(last_event_impact=self.value())
+
+
 @admin.register(core_models.Procedure)
 class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
     save_on_top = True
@@ -315,7 +328,7 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
         "from_sudocuh",
         "type",
         "parente",
-        "status",
+        "statut",
         "commentaire",
         "current_perimetre",
         "is_principale",
@@ -334,7 +347,7 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
         ("name_complement", admin.EmptyFieldListFilter),
         ("archived", admin.BooleanFieldListFilter),
         "type",
-        "status",
+        ProcedureStatusFilter,
         "vaut_PDM",
         "vaut_SCoT",
         "vaut_PLH",
@@ -383,7 +396,11 @@ class ProcedureAdmin(admin_utils.ViewOnSiteMixin, admin.ModelAdmin):
     def get_queryset(self, request) -> models.QuerySet:
         queryset = super().get_queryset(request)
         return queryset.select_related("collectivite_porteuse").prefetch_related(
-            "perimetre"
+            "perimetre",
+            models.Prefetch(
+                "event_set",
+                core_models.Event.objects.select_related("event_type"),
+            ),
         )
 
     @admin.display(description="Evènements")
