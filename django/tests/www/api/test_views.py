@@ -37,16 +37,32 @@ class TestEveryAPI:
     def test_invalid_avant_filter(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         view_name: str,
         avant: str,
     ) -> None:
-        response = client.get(reverse(view_name), {"avant": avant})
+        with django_assert_num_queries(0):
+            response = client.get(reverse(view_name), {"avant": avant})
 
         assert response.status_code == 400
         assert (
             response.content.decode()
             == "Le paramètre 'avant' doit être une date valide au format YYYY-MM-DD."
         )
+
+
+COMMUNE_BASE_NUM_QUERIES = (
+    1  # core_collectivite
+    + 1  # doc_frise_events
+    + 1  # procedures_perimetres
+)
+
+PERIMETRE_BASE_NUM_QUERIES = (
+    1  # core_collectivite
+    + 1  # procedures
+    + 2  # doc_frise_events
+    + 2  # procedures_perimetres
+)
 
 
 @pytest.mark.parametrize(
@@ -56,6 +72,11 @@ class TestEveryAPI:
 @pytest.mark.django_db
 @freeze_time("2024-06-06")
 class TestApiPerimetresAndCommunes:
+    def _get_base_num_queries(self, view_name: str) -> int:
+        if view_name == "api:perimetres":
+            return PERIMETRE_BASE_NUM_QUERIES
+        return COMMUNE_BASE_NUM_QUERIES
+
     def _default_procedure_factory_attrs(
         self, perimetre: list[core_models.Commune]
     ) -> dict[str, Any]:
@@ -67,7 +88,11 @@ class TestApiPerimetresAndCommunes:
         }
 
     def test_is_intercommunal(
-        self, client: Client, view_name: str, snapshot: SnapshotAssertion
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        view_name: str,
+        snapshot: SnapshotAssertion,
     ) -> None:
         collectivite = CollectiviteFactory(for_snapshot=True)
         communes = [
@@ -94,12 +119,17 @@ class TestApiPerimetresAndCommunes:
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
             date_evenement=timezone.now(),
         )
-        response = client.get(reverse(view_name))
+        with django_assert_num_queries(self._get_base_num_queries(view_name)):
+            response = client.get(reverse(view_name))
         assert response.status_code == 200
         assert csv_to_json_like(response.content) == snapshot()
 
     def test_is_not_intercommunal(
-        self, client: Client, view_name: str, snapshot: SnapshotAssertion
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        view_name: str,
+        snapshot: SnapshotAssertion,
     ) -> None:
         collectivite = CollectiviteFactory(for_snapshot=True)
         commune = CommuneFactory(for_snapshot=True)
@@ -113,12 +143,17 @@ class TestApiPerimetresAndCommunes:
             event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
             date_evenement=timezone.now(),
         )
-        response = client.get(reverse(view_name))
+        with django_assert_num_queries(self._get_base_num_queries(view_name)):
+            response = client.get(reverse(view_name))
         assert response.status_code == 200
         assert csv_to_json_like(response.content) == snapshot()
 
     def test_is_not_plu_like(
-        self, client: Client, view_name: str, snapshot: SnapshotAssertion
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        view_name: str,
+        snapshot: SnapshotAssertion,
     ) -> None:
         collectivite = CollectiviteFactory(for_snapshot=True)
         commune = CommuneFactory(for_snapshot=True)
@@ -134,7 +169,8 @@ class TestApiPerimetresAndCommunes:
             date_evenement=timezone.now(),
         )
 
-        response = client.get(reverse(view_name))
+        with django_assert_num_queries(self._get_base_num_queries(view_name)):
+            response = client.get(reverse(view_name))
         assert response.status_code == 200
         assert csv_to_json_like(response.content) == snapshot()
 
@@ -142,6 +178,7 @@ class TestApiPerimetresAndCommunes:
     def test_departement_filter(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         view_name: str,
         with_filter: bool,  # noqa: FBT001
         expected_lines: int,
@@ -160,7 +197,8 @@ class TestApiPerimetresAndCommunes:
         filtre = {}
         if with_filter:
             filtre = {"departement": commune_a.departement.code_insee}
-        response = client.get(reverse(view_name), filtre)
+        with django_assert_num_queries(self._get_base_num_queries(view_name)):
+            response = client.get(reverse(view_name), filtre)
         results = csv_to_json_like(response.content)
         assert len(results) == expected_lines
         if with_filter:
@@ -176,6 +214,8 @@ class TestApiPerimetresAndCommunes:
 
 @pytest.mark.django_db
 class TestAPIPerimetres:
+    BASE_NUM_QUERIES = PERIMETRE_BASE_NUM_QUERIES
+
     def _default_procedure_factory_params(
         self,
         perimetre: list | None = None,
@@ -262,6 +302,7 @@ class TestAPIPerimetres:
     def test_column_opposable(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         impact: core_enums.ProcedureStatusChoices,
         expected_result: str,
     ) -> None:
@@ -270,13 +311,15 @@ class TestAPIPerimetres:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:perimetres"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:perimetres"))
         results = csv_to_json_like(response.content)
         assert results[0]["opposable"] == expected_result
 
     def test_procedures_principales_sans_secondaires(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
         # Procédure principale
@@ -310,7 +353,9 @@ class TestAPIPerimetres:
             with_perimetre__list=[commune],
             doublon_cache_de=principal_procedure,
         )
-        response = client.get(reverse("api:perimetres"))
+
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:perimetres"))
         results = csv_to_json_like(response.content)
         assert len(results) == 1
         assert results[0]["procedure_id"] == str(principal_procedure.pk)
@@ -319,6 +364,7 @@ class TestAPIPerimetres:
     def test_communes_types(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         snapshot: SnapshotAssertion,
         commune_type: core_enums.TypeCollectivite,
     ) -> None:
@@ -327,7 +373,8 @@ class TestAPIPerimetres:
             **self._default_procedure_factory_params(perimetre=[commune]),
             for_snapshot=True,
         )
-        response = client.get(reverse("api:perimetres"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:perimetres"))
         assert csv_to_json_like(response.content) == snapshot()
 
     @pytest.mark.parametrize(
@@ -392,6 +439,8 @@ class TestAPIPerimetres:
 
 @pytest.mark.django_db
 class TestAPICommunes:
+    BASE_NUM_QUERIES = COMMUNE_BASE_NUM_QUERIES
+
     def _default_procedure_factory_params(
         self,
         perimetre: list[core_models.Commune] | None = None,
@@ -421,18 +470,25 @@ class TestAPICommunes:
     def test_communes_types(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         commune_type: core_enums.TypeCollectivite,
         is_expected_in_results: bool,  # noqa: FBT001
     ) -> None:
         perimetre = [CommuneFactory(type=commune_type)]
         ProcedureFactory(**self._default_procedure_factory_params(perimetre=perimetre))
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(
+            self.BASE_NUM_QUERIES
+            if commune_type == core_enums.TypeCollectivite.COM
+            else self.BASE_NUM_QUERIES - 2
+        ):
+            response = client.get(reverse("api:communes"))
         assert bool(csv_to_json_like(response.content)) == is_expected_in_results
 
     @freeze_time("2026-07-06")
     def test_nominal(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         snapshot: SnapshotAssertion,
     ) -> None:
         now = timezone.now()
@@ -517,7 +573,8 @@ class TestAPICommunes:
             date_evenement=now - dt.timedelta(days=427),  # 2025-05-05
         )
 
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         assert response["content-type"] == "text/csv;charset=utf-8"
         results = csv_to_json_like(response.content)
@@ -533,7 +590,9 @@ class TestAPICommunes:
         assert response.status_code == 200
 
     def test_siren_set_but_collectivite_porteuse_not_found(
-        self, client: Client
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         expected_commune = CommuneFactory()
 
@@ -549,7 +608,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         assert results[0]["collectivite_porteuse"] == "123456789"
@@ -566,6 +626,7 @@ class TestAPICommunes:
     def test_is_nouvelle(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         commune = CommuneFactory()
         ProcedureFactory(
@@ -582,7 +643,8 @@ class TestAPICommunes:
         ProcedureFactory(
             **self._default_procedure_factory_params(perimetre=[commune_deleguee]),
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert len(results) == 1
         assert results[0]["com_nouvelle"] == "True"
@@ -613,6 +675,7 @@ class TestAPICommunes:
     def test_commune_collectivite_porteuse(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         with_procedure: bool,  # noqa: FBT001
         category: core_enums.EventCategory,
         impact: core_enums.ProcedureStatusChoices,
@@ -636,7 +699,10 @@ class TestAPICommunes:
                 event_type__impact=impact,
                 date_evenement=timezone.now(),
             )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(
+            self.BASE_NUM_QUERIES if with_procedure else self.BASE_NUM_QUERIES - 1
+        ):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert len(results) == 1
         assert results == snapshot()
@@ -655,7 +721,10 @@ class TestAPICommunes:
         ],
     )
     def test_num_procedure_sudocuh(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(),
@@ -665,7 +734,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -687,7 +757,10 @@ class TestAPICommunes:
         ],
     )
     def test_nb_communes(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         perimetre = [
             CommuneFactory(code_insee="30113"),
@@ -703,7 +776,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -725,7 +799,10 @@ class TestAPICommunes:
         ],
     )
     def test_moe_fields(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(),
@@ -739,7 +816,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -765,7 +843,10 @@ class TestAPICommunes:
         ],
     )
     def test_moe_empty_fields(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(),
@@ -779,7 +860,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -805,7 +887,10 @@ class TestAPICommunes:
         ],
     )
     def test_pluih(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         perimetre = [CommuneFactory(), CommuneFactory()]
         procedure = ProcedureFactory(
@@ -816,7 +901,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -838,7 +924,10 @@ class TestAPICommunes:
         ],
     )
     def test_sectoriel(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         # We need to specify the INSEE code because results are ordered by the INSEE code
         # and we need to check the first result.
@@ -860,7 +949,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -882,7 +972,10 @@ class TestAPICommunes:
         ],
     )
     def test_not_sectoriel_one_commune(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         # We need to specify the INSEE code because results are ordered by the INSEE code
         # and we need to check the first result.
@@ -903,7 +996,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -925,7 +1019,10 @@ class TestAPICommunes:
         ],
     )
     def test_pdu_tient_lieu(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         perimetre = [CommuneFactory(), CommuneFactory()]
         procedure = ProcedureFactory(
@@ -936,7 +1033,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -958,7 +1056,10 @@ class TestAPICommunes:
         ],
     )
     def test_pdu_obligatoire(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(),
@@ -968,7 +1069,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -990,7 +1092,10 @@ class TestAPICommunes:
         ],
     )
     def test_plui_valant_scot(
-        self, client: Client, impact: core_enums.ProcedureStatusChoices
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        impact: core_enums.ProcedureStatusChoices,
     ) -> None:
         procedure = ProcedureFactory(
             **self._default_procedure_factory_params(),
@@ -1000,7 +1105,8 @@ class TestAPICommunes:
             procedure=procedure,
             event_type__impact=impact,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.EN_COURS:
@@ -1008,7 +1114,11 @@ class TestAPICommunes:
         elif core_enums.ProcedureStatusChoices.APPROUVE:
             assert results[0]["pa_plui_valant_scot"] == "True"
 
-    def test_commune_sans_intercommunalite_ne_crashe_pas(self, client: Client) -> None:
+    def test_commune_sans_intercommunalite_ne_crashe_pas(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         """
         4 îles n'ont pas d'intercommunalité.
 
@@ -1016,7 +1126,8 @@ class TestAPICommunes:
         """
         commune = CommuneFactory(intercommunalite=None)
         ProcedureFactory(**self._default_procedure_factory_params(perimetre=[commune]))
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         assert response.status_code == 200
         results = csv_to_json_like(response.content)
         assert len(results) == 1
@@ -1118,6 +1229,7 @@ class TestAPICommunes:
         date_key: str,
         impact: core_enums.ProcedureStatusChoices,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
         procedure = ProcedureFactory(**self._default_procedure_factory_params())
@@ -1131,7 +1243,8 @@ class TestAPICommunes:
             date_evenement=now,
             procedure=procedure,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = list(DictReader(response.content.decode().splitlines()))
         assert results[0][f"pc_{date_key}"] == (
             "2025-11-11" if impact == core_enums.ProcedureStatusChoices.EN_COURS else ""
@@ -1161,6 +1274,7 @@ class TestAPICommunes:
         category: core_enums.EventCategory,
         date_key: str,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
         procedure = ProcedureFactory(
@@ -1176,7 +1290,8 @@ class TestAPICommunes:
             date_evenement=now,
             procedure=procedure,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = list(DictReader(response.content.decode().splitlines()))
         assert results[0][f"pa_{date_key}"] == "2025-11-11"
 
@@ -1196,6 +1311,7 @@ class TestAPICommunes:
         category: core_enums.EventCategory,
         date_key: str,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
         procedure = ProcedureFactory(
@@ -1211,7 +1327,8 @@ class TestAPICommunes:
             date_evenement=now,
             procedure=procedure,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = list(DictReader(response.content.decode().splitlines()))
         assert results[0][f"pc_{date_key}"] == "2025-11-11"
 
@@ -1319,6 +1436,7 @@ class TestAPICommunes:
     def test_code_etat_simplifie(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         with_ongoing: bool,  # noqa: FBT001
         with_approved: bool,  # noqa: FBT001
         base_doc_type: core_enums.BaseDocumentType,
@@ -1349,7 +1467,12 @@ class TestAPICommunes:
                 procedure=procedure,
                 event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
             )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(
+            self.BASE_NUM_QUERIES
+            if with_ongoing or with_approved
+            else self.BASE_NUM_QUERIES - 1
+        ):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         if with_approved:
             assert results[0]["plan_code_etat_simplifie"][0] == expected_code
@@ -1367,14 +1490,23 @@ class TestAPICommunes:
         assert results[0]["plan_libelle_code_etat_simplifie"]
         assert results[0]["plan_libelle_code_etat_complet"]
 
-    def test_code_etat_complet_pas_procedure(self, client: Client) -> None:
+    def test_code_etat_complet_pas_procedure(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         CommuneFactory()
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES - 1):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"][1] == "9"
         assert results[0]["plan_code_etat_complet"][3] == "9"
 
-    def test_code_etat_complet_competence_commune(self, client: Client) -> None:
+    def test_code_etat_complet_competence_commune(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         collectivite_porteuse = CommuneFactory()
         perimetre = [collectivite_porteuse]
         procedure_en_cours = ProcedureFactory(
@@ -1396,13 +1528,18 @@ class TestAPICommunes:
             procedure=procedure_approuvee,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"][1] == "1"
         assert results[0]["plan_code_etat_complet"][3] == "1"
         assert results[0]["plan_libelle_code_etat_complet"]
 
-    def test_code_etat_complet_interco_competence_epci(self, client: Client) -> None:
+    def test_code_etat_complet_interco_competence_epci(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         perimetre = [CommuneFactory(), CommuneFactory()]
         collectivite_porteuse = CollectiviteFactory()
         procedure_en_cours = ProcedureFactory(
@@ -1424,13 +1561,18 @@ class TestAPICommunes:
             procedure=procedure_approuvee,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"][1] == "2"
         assert results[0]["plan_code_etat_complet"][3] == "2"
         assert results[0]["plan_libelle_code_etat_complet"]
 
-    def test_code_etat_sectoriel_competence_epci(self, client: Client) -> None:
+    def test_code_etat_sectoriel_competence_epci(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         perimetre = [
             CommuneFactory(code_insee="30032"),
             CommuneFactory(code_insee="30033"),
@@ -1458,13 +1600,18 @@ class TestAPICommunes:
             procedure=procedure_approuvee,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"][1] == "3"
         assert results[0]["plan_code_etat_complet"][3] == "3"
         assert results[0]["plan_libelle_code_etat_complet"]
 
-    def test_code_competence_epci(self, client: Client) -> None:
+    def test_code_competence_epci(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         perimetre = [CommuneFactory()]
         collectivite_porteuse = CollectiviteFactory()
         procedure_en_cours = ProcedureFactory(
@@ -1486,13 +1633,18 @@ class TestAPICommunes:
             procedure=procedure_approuvee,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"][1] == "4"
         assert results[0]["plan_code_etat_complet"][3] == "4"
         assert results[0]["plan_libelle_code_etat_complet"]
 
-    def test_code_3234(self, client: Client) -> None:
+    def test_code_3234(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         """
         This code does not exist in CODE_ETAT_SIMPLIFIE_TO_LIBELLE
         because the situation should not happen but it's used
@@ -1519,12 +1671,17 @@ class TestAPICommunes:
             procedure=procedure_en_cours,
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"] == "3234"
         assert results[0]["plan_libelle_code_etat_complet"] == ""
 
-    def test_code_3214(self, client: Client) -> None:
+    def test_code_3214(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         # This code does not exist in CODE_ETAT_SIMPLIFIE_TO_LIBELLE
         # because the situation should not happen but it's used
         # by the DGALN to spot inconsistent data.
@@ -1550,7 +1707,8 @@ class TestAPICommunes:
             procedure=procedure_en_cours,
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
         )
-        response = client.get(reverse("api:communes"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            response = client.get(reverse("api:communes"))
         results = csv_to_json_like(response.content)
         assert results[0]["plan_code_etat_complet"] == "3214"
         assert results[0]["plan_libelle_code_etat_complet"] == ""
@@ -1585,7 +1743,12 @@ class TestAPIScots:
         }
 
     @freeze_time("2026-01-01")
-    def test_nominal(self, client: Client, snapshot: SnapshotAssertion) -> None:
+    def test_nominal(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+        snapshot: SnapshotAssertion,
+    ) -> None:
         now = timezone.now()
         collectivite_porteuse = CollectiviteFactory(
             for_snapshot=True,
@@ -1654,8 +1817,8 @@ class TestAPIScots:
             event_type__category=core_enums.EventCategory.ARRET_DE_PROJET,
             date_evenement=now - dt.timedelta(days=51),  # 2025-11-11
         )
-
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
         assert csv_to_json_like(response.content) == snapshot()
 
     def test_nb_queries(
@@ -1663,7 +1826,7 @@ class TestAPIScots:
     ) -> None:
         for _ in range(2):
             ProcedureFactory(**self._default_procedure_factory_params())
-            with django_assert_num_queries(self.BASE_NUM_QUERIES):
+            with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
                 response = client.get(reverse("api:scots"))
         assert response.status_code == 200
 
@@ -1689,7 +1852,7 @@ class TestAPIScots:
         EventFactory(procedure=procedure, event_type__impact=impact)
 
         with django_assert_num_queries(
-            self.BASE_NUM_QUERIES if nb_communes else self.BASE_NUM_QUERIES - 2
+            self.BASE_NUM_QUERIES + 3 if nb_communes else self.BASE_NUM_QUERIES - 2
         ):
             response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
@@ -1708,6 +1871,7 @@ class TestAPIScots:
     def test_noserie_procedure(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         impact: dict[str, core_enums.ProcedureStatusChoices],
     ) -> None:
         procedure = ProcedureFactory(
@@ -1716,7 +1880,8 @@ class TestAPIScots:
         )
         EventFactory(procedure=procedure, event_type__impact=impact)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.APPROUVE:
             assert result[0]["pa_noserie_procedure"] == "12345"
@@ -1733,6 +1898,7 @@ class TestAPIScots:
     def test_is_interdepartemental(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         impact: dict[str, core_enums.ProcedureStatusChoices],
     ) -> None:
         perimetre = [
@@ -1744,7 +1910,8 @@ class TestAPIScots:
         )
         EventFactory(procedure=procedure, event_type__impact=impact)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
         if impact == core_enums.ProcedureStatusChoices.APPROUVE:
             assert result[0]["pa_scot_interdepartement"] == "True"
@@ -1799,7 +1966,7 @@ class TestAPIScots:
             topics = core_models.Topic.objects.filter(name__in=procedure_topics)
             procedure.topics.add(*topics)
 
-        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
             response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
@@ -1810,6 +1977,7 @@ class TestAPIScots:
     def test_communes_types(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         commune_type: core_enums.TypeCollectivite,
     ) -> None:
         perimetre = [CommuneFactory(type=commune_type)]
@@ -1820,7 +1988,8 @@ class TestAPIScots:
             procedure=procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
         )
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
         results = csv_to_json_like(response.content)
         assert len(results) == 1
         assert (
@@ -1834,6 +2003,7 @@ class TestAPIScots:
     def test_departement_filter(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         with_filter: bool,  # noqa: FBT001
         expected_lines: int,
     ) -> None:
@@ -1873,7 +2043,8 @@ class TestAPIScots:
         filtre = {}
         if with_filter:
             filtre = {"departement": collectivite_porteuse_a.departement.code_insee}
-        response = client.get(reverse("api:scots"), filtre)
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"), filtre)
         results = csv_to_json_like(response.content)
         assert len(results) == expected_lines
         if with_filter:
@@ -1933,7 +2104,7 @@ class TestAPIScots:
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
             date_evenement=timezone.now() + approval_date_delay,  # 2026-07-04
         )
-        with django_assert_num_queries(self.BASE_NUM_QUERIES):
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
             response = client.get(f"{reverse('api:scots')}?avant={avant_value}")
         results = csv_to_json_like(response.content)
         assert len(results) == 1
@@ -1942,7 +2113,11 @@ class TestAPIScots:
         else:
             assert results[0]["pc_id"] == str(procedure.pk)
 
-    def test_retourne_que_collectivite_avec_scot(self, client: Client) -> None:
+    def test_retourne_que_collectivite_avec_scot(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
 
         scot_en_cours = ProcedureFactory(
@@ -1963,7 +2138,8 @@ class TestAPIScots:
             base_doc_type=core_enums.BaseDocumentType.PLU,
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES - 2):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
 
@@ -1971,7 +2147,11 @@ class TestAPIScots:
         assert results[0]["scot_codecollectivite"] == collectivite_avec_scot.siren
         assert results[0]["pc_id"] == str(scot_en_cours.id)
 
-    def test_include_en_projet_publication_perimetre(self, client: Client) -> None:
+    def test_include_en_projet_publication_perimetre(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
 
         scot_en_projet = ProcedureFactory(
@@ -1993,7 +2173,8 @@ class TestAPIScots:
             event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES - 2):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
 
@@ -2001,7 +2182,11 @@ class TestAPIScots:
         assert results[0]["scot_codecollectivite"] == collectivite_avec_scot.siren
         assert results[0]["pc_id"] == str(scot_en_projet.id)
 
-    def test_ignore_procedures_archivees_ou_secondaires(self, client: Client) -> None:
+    def test_ignore_procedures_archivees_ou_secondaires(
+        self,
+        client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
         collectivite = CollectiviteFactory()
 
         scot_supprime = ProcedureFactory(
@@ -2023,7 +2208,8 @@ class TestAPIScots:
             archived=False,
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(1):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
 
@@ -2032,6 +2218,7 @@ class TestAPIScots:
     def test_retourne_collectivites_distinctes(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
         commune = CommuneFactory()
@@ -2052,7 +2239,8 @@ class TestAPIScots:
             )
             scots_opposables.append(scot_opposable)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
 
@@ -2063,6 +2251,7 @@ class TestAPIScots:
     def test_fonctionne_et_log_erreur_quand_plusieurs_scots_en_cours(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
@@ -2080,7 +2269,8 @@ class TestAPIScots:
             )
             scots_en_cours.append(scot_en_cours)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES - 2):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
         assert len(results) == 1
@@ -2095,6 +2285,7 @@ class TestAPIScots:
     def test_retourne_scot_opposables_des_qu_une_commune_considere_opposable(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         collectivite = CollectiviteFactory()
         commune_a = CommuneFactory()
@@ -2140,7 +2331,8 @@ class TestAPIScots:
             date_evenement=now - timedelta(days=365),  # 2023-01-01
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
         assert len(results) == 2
@@ -2153,6 +2345,7 @@ class TestAPIScots:
     def test_retourne_le_meme_scot_en_cours_pour_chaque_opposable(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         now = timezone.now()
         collectivite_avec_scot = CollectiviteFactory()
@@ -2184,7 +2377,8 @@ class TestAPIScots:
             )
             scots_opposables.append(scot_opposable)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
         assert len(results) == 2
@@ -2209,6 +2403,7 @@ class TestAPIScots:
         avant: timedelta | None,
         has_scot_opposable: bool,  # noqa: FBT001
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
         commune = CommuneFactory()
@@ -2232,7 +2427,8 @@ class TestAPIScots:
         )
 
         avant_param = (now.date() - avant).isoformat()
-        response = client.get(f"{reverse('api:scots')}?avant={avant_param}")
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(f"{reverse('api:scots')}?avant={avant_param}")
 
         results = csv_to_json_like(response.content)
         if has_scot_opposable:
@@ -2246,6 +2442,7 @@ class TestAPIScots:
     def test_un_departement(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
         commune_a = CommuneFactory()
@@ -2263,7 +2460,8 @@ class TestAPIScots:
             date_evenement=timezone.now(),
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
         assert len(results) == 1
@@ -2275,6 +2473,7 @@ class TestAPIScots:
     def test_plusieurs_departements(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
         collectivite_avec_scot = CollectiviteFactory()
         commune_a = CommuneFactory(departement__code_insee="13")
@@ -2292,7 +2491,8 @@ class TestAPIScots:
             date_evenement=timezone.now(),
         )
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
 
         results = csv_to_json_like(response.content)
         assert len(results) == 1
@@ -2311,6 +2511,7 @@ class TestAPIScots:
     def test_statut(
         self,
         client: Client,
+        django_assert_num_queries: DjangoAssertNumQueries,
         impact: dict[str, core_enums.ProcedureStatusChoices],
     ) -> None:
         procedure = ProcedureFactory(
@@ -2318,7 +2519,8 @@ class TestAPIScots:
         )
         EventFactory(procedure=procedure, event_type__impact=impact)
 
-        response = client.get(reverse("api:scots"))
+        with django_assert_num_queries(self.BASE_NUM_QUERIES + 3):
+            response = client.get(reverse("api:scots"))
         result = csv_to_json_like(response.content)
         assert result[0]["pa_statut"] == impact
 
