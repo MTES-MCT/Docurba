@@ -522,10 +522,10 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                 "pa_date_arret_projet",
                 "pa_date_approbation",
                 "pa_annee_approbation",
+                "pa_date_executoire",
                 "pa_date_fin_echeance",
                 "pa_nombre_communes",
                 "pa_objets",
-                "pa_statut",
                 # En cours
                 "pc_id",
                 "pc_nom_schema",
@@ -575,12 +575,14 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
                     "pa_date_approbation": format_date(scot_approuve.date_approbation),
                     "pa_annee_approbation": scot_approuve.date_approbation
                     and scot_approuve.date_approbation.year,
+                    "pa_date_executoire": format_date(
+                        scot_approuve.date_caractere_executoire
+                    ),
                     "pa_date_fin_echeance": format_date(
                         scot_approuve.date_fin_echeance
                     ),
                     "pa_nombre_communes": len(scot_approuve.perimetre.all()),
                     "pa_objets": scot_approuve.concatenated_topics_as_string,
-                    "pa_statut": scot_approuve.statut,
                 }
 
             champs_en_cours = {}
