@@ -137,7 +137,6 @@ class EventViewSet(viewsets.ModelViewSet):
         self._synchronize_status(serializer.instance.procedure)
 
     def _synchronize_status(self, procedure: core_models.Procedure) -> None:
-        procedure.date_pivot = core_models.Procedure.get_default_date_pivot()
         # See Procedure.compute_status
         models.prefetch_related_objects(
             [procedure],

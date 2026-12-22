@@ -13,7 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MinValueValidator
 from django.db import connection, models
 from django.db.models.constraints import UniqueConstraint
-from django.db.models.functions import Now
+from django.db.models.functions import Coalesce, Now
 from django.urls import reverse
 from django.utils import timezone
 
@@ -111,6 +111,26 @@ class ProcedureQuerySet(models.QuerySet):
             )
         )
 
+    def with_last_event_impact(self) -> Self:
+        # See Procedure.last_impactful_event
+        return self.annotate(
+            last_event_impact=Coalesce(
+                models.Subquery(
+                    Event.objects.filter(
+                        procedure=models.OuterRef("pk"),
+                    )
+                    .filter_impactful()
+                    .filter(
+                        date_evenement__lte=models.OuterRef("_date_pivot"),
+                    )
+                    .order_by("-date_evenement")
+                    .distinct("date_evenement")
+                    .values("event_type__impact")[:1]
+                ),
+                models.Value(core_enums.ProcedureStatusChoices.EN_PROJET),
+            ),
+        )
+
     def with_collectivite_porteuse_communes_adherentes_count(self) -> Self:
         # On utilise une Subquery plutôt qu'une expression directe pour permettre
         # à Django d'ignorer la Subquery quand il fait des count(*) dans l'admin,
@@ -168,6 +188,7 @@ class ProcedureManager(models.Manager):
         return (
             super()
             .get_queryset()
+            .with_date_pivot(Procedure.get_default_date_pivot())
             .with_perimetre_without_deleguees_count()
             .with_collectivite_porteuse_communes_adherentes_count()
             .select_related("collectivite_porteuse__departement__region")

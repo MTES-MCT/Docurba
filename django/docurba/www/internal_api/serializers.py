@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from docurba.core.enums import (
     CommuneType,
+    ProcedureStatusChoices,
     ProcedureType,
     ProjectSharingRoleType,
     TypeDocument,
@@ -469,6 +470,13 @@ class ProcedureSerializer(serializers.ModelSerializer):
     perimetre = CommuneSerializer(read_only=True, many=True)
     name = serializers.CharField(read_only=True, source="dynamic_name")
     projectId = serializers.CharField(read_only=True, source="project_id")
+    status = serializers.ChoiceField(
+        choices=ProcedureStatusChoices,
+        read_only=True,
+        required=False,
+        allow_blank=True,
+        source="statut",
+    )
     commentDGD = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="comment_dgd"
     )
@@ -560,7 +568,7 @@ class ProcedureSerializer(serializers.ModelSerializer):
             "perimetre",
             "name",
             "projectId",
-            "status",  # Nuxt one
+            "status",
             "commentDGD",
             "commentFromSudocuh",
             "comment",

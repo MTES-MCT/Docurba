@@ -147,8 +147,8 @@ class ProcedureFilter(filters.FilterSet):
         label="procédures applicables sur ce département", method="_departement"
     )
     status = filters.MultipleChoiceFilter(
-        label="Statut selon Nuxt",
-        field_name="status",
+        label="Statut",
+        method="_status",
         choices=core_enums.ProcedureStatusChoices,
     )
     is_principale = filters.BooleanFilter(
@@ -243,6 +243,12 @@ class ProcedureFilter(filters.FilterSet):
         if value is None:
             return queryset
         return queryset.filter(perimetre__departement__code_insee=value)
+
+    def _status(self, queryset: QuerySet, name: str, values: str) -> QuerySet:
+        if not values:
+            return queryset
+
+        return queryset.with_last_event_impact().filter(last_event_impact__in=values)
 
     def _is_parent(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:  # noqa: FBT001
         if value is None:

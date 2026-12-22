@@ -67,7 +67,7 @@ class TestProcedureList:
     @pytest.mark.parametrize("status", core_enums.ProcedureStatusChoices)
     def test_filter_status(
         self,
-        status: str,
+        status: core_enums.ProcedureStatusChoices,
         api_client_with_auth: SupabaseApiTestClient,
         django_assert_num_queries: DjangoAssertNumQueries,
     ) -> None:
@@ -75,11 +75,14 @@ class TestProcedureList:
             self._create_collectivite_perimetre_profile()
         )
         expected_procedure = core_factories.ProcedureFactory(
-            status=status,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes,
         )
+        if status != core_enums.ProcedureStatusChoices.EN_PROJET:
+            core_factories.EventFactory(
+                procedure=expected_procedure, event_type__impact=status
+            )
         excluded_status = random.choice(  # noqa: S311
             [
                 p_status
@@ -87,11 +90,14 @@ class TestProcedureList:
                 if p_status != status
             ]
         )
-        core_factories.ProcedureFactory(
+        excluded_procedure = core_factories.ProcedureFactory(
             status=excluded_status,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=excluded_procedure, event_type__impact=excluded_status
         )
         with (
             api_client_with_auth(logged_in_profile) as api_client,
@@ -112,22 +118,31 @@ class TestProcedureList:
             self._create_collectivite_perimetre_profile()
         )
         expected_procedure_one = core_factories.ProcedureFactory(
-            status=core_enums.ProcedureStatusChoices.OPPOSABLE,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=expected_procedure_one,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
         )
         expected_procedure_two = core_factories.ProcedureFactory(
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes,
         )
+        core_factories.EventFactory(
+            procedure=expected_procedure_two,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+        )
         not_expected_procedure = core_factories.ProcedureFactory(
-            status=core_enums.ProcedureStatusChoices.ABANDON,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=not_expected_procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
         )
         with (
             api_client_with_auth(logged_in_profile) as api_client,
@@ -143,6 +158,64 @@ class TestProcedureList:
             [str(expected_procedure_one.id), str(expected_procedure_two.id)]
         ) == sorted(results_procedure_ids)
         assert not_expected_procedure not in results_procedure_ids
+
+    def test_filter_many_statuses_ignores_future_events(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+        django_assert_num_queries: DjangoAssertNumQueries,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        now = timezone.now()
+        expected_procedure_one = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=expected_procedure_one,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            date_evenement=now - timedelta(days=1),
+        )
+        expected_procedure_two = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=expected_procedure_two,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            date_evenement=now,
+        )
+        core_factories.EventFactory(
+            procedure=expected_procedure_one,
+            event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
+            date_evenement=now + timedelta(days=10),
+        )
+        not_expected_procedure = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=not_expected_procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            date_evenement=now + timedelta(days=10),
+        )
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+            django_assert_num_queries(BASE_QUERIES),
+        ):
+            response = api_client.get(
+                f"{self.url}?status={core_enums.ProcedureStatusChoices.OPPOSABLE}&status={core_enums.ProcedureStatusChoices.EN_COURS}"
+            )
+        assert response.status_code == 200
+        assert response.json()["count"] == 2
+        results_procedure_ids = [result["id"] for result in response.json()["results"]]
+        assert sorted(
+            [str(expected_procedure_one.id), str(expected_procedure_two.id)]
+        ) == sorted(results_procedure_ids)
 
     @pytest.mark.parametrize(
         ("query_params"),
@@ -233,7 +306,6 @@ class TestProcedureList:
             collectivite_porteuse=collectivite,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             created_at=timezone.now(),
             last_updated_at=timezone.now(),
         )
@@ -245,7 +317,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite_with_code_insee,
             with_perimetre=True,
             with_perimetre__list=[collectivite_with_code_insee],
@@ -260,7 +331,6 @@ class TestProcedureList:
         aigremont = core_factories.CommuneFactory(code_insee="30002")
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-444444444444"),
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=aigremont,
             with_perimetre=True,
             with_perimetre__list=[aigremont],
@@ -317,13 +387,11 @@ class TestProcedureList:
             collectivite_porteuse=collectivite,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             created_at=timezone.now(),
             last_updated_at=timezone.now(),
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=[communes[1]],
@@ -335,7 +403,6 @@ class TestProcedureList:
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-333333333333"),
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             collectivite_porteuse=collectivite,
             with_perimetre=True,
             with_perimetre__list=[communes[2]],
@@ -888,7 +955,6 @@ class TestProcedureList:
             with_perimetre__list=communes,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
             comment_dgd="Comment DGD",
             comment_from_sudocuh="Comment coming from Sudocuh",
             commentaire="Some other comment",
@@ -923,7 +989,6 @@ class TestProcedureList:
             with_perimetre__list=communes,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
         )
         secondary_procedure = core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
@@ -2661,7 +2726,6 @@ class TestProcedureCreation:
             with_perimetre__list=perimetre,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
         )
 
         post_data = {
@@ -2705,7 +2769,6 @@ class TestProcedureCreation:
             with_perimetre__list=perimetre,
             numero="1",
             for_snapshot=True,
-            status=core_enums.ProcedureStatusChoices.EN_COURS,
         )
 
         post_data = {
