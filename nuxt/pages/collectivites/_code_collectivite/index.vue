@@ -1,7 +1,7 @@
 <script>
 import { mdiFormatListBulleted, mdiMessageAlertOutline, mdiPlus, mdiViewColumnOutline } from '@mdi/js'
 import { orderBy } from 'lodash'
-import { displayProcedure } from '~/plugins/procedure'
+import { PROCEDURE_DOC_TYPE } from '~/plugins/procedure'
 import { displayTerritorialAuthorityCode } from '~/plugins/territorial-authority'
 import { getSortableText } from '~/plugins/utils'
 
@@ -40,22 +40,6 @@ export default {
     displayedCode () {
       return displayTerritorialAuthorityCode(this.territorialAuthority)
     },
-    displayedProcedures () {
-      if (!(this.selection in this.proceduresBySelection)) {
-        return []
-      }
-
-      const displayedProcedures = this.proceduresBySelection[this.selection]
-        .map(displayProcedure)
-
-      return this.intermunicipalityCode || this.selection !== 'plu'
-        ? displayedProcedures
-        : orderBy(
-          displayedProcedures,
-          ({ territorialAuthorityName }) => getSortableText(territorialAuthorityName),
-          'asc'
-        )
-    },
     favoriteView () {
       return this.$user.profile?.poste === 'ddt' ? 'tableau' : 'liste'
     },
@@ -82,9 +66,9 @@ export default {
       const menu = []
 
       for (const [label, selection] of [
-        ['PLUi', 'plui'],
-        ['DU communaux', 'plu'],
-        ['SCoT', 'scot']
+        ['PLUi', PROCEDURE_DOC_TYPE.PLUI],
+        ['DU communaux', PROCEDURE_DOC_TYPE.PLU],
+        ['SCoT', PROCEDURE_DOC_TYPE.SCOT]
       ]) {
         if (this.proceduresBySelection[selection]?.length) {
           menu.push({
@@ -111,8 +95,8 @@ export default {
       return !Number.isNaN(pageNumber) && pageNumber ? pageNumber : 1
     },
     pages () {
-      return this.displayedProcedures.length
-        ? Math.ceil(this.displayedProcedures.length / this.pageSize)
+      return this.selectedProcedures.length
+        ? Math.ceil(this.selectedProcedures.length / this.pageSize)
         : 1
     },
     procedureCreationAvailable () {
@@ -128,9 +112,14 @@ export default {
       const proceduresBySelection = {}
 
       this.procedures.forEach((procedure) => {
-        const procedureSelection = ['SCoT', 'SD'].includes(procedure.documentType)
-          ? 'scot'
-          : `plu${procedure.towns.length > 1 ? 'i' : ''}`
+        const procedureSelection = [
+          PROCEDURE_DOC_TYPE.SCOT,
+          PROCEDURE_DOC_TYPE.SD
+        ].includes(procedure.docType)
+          ? PROCEDURE_DOC_TYPE.SCOT
+          : procedure.towns.length > 1
+            ? PROCEDURE_DOC_TYPE.PLUI
+            : PROCEDURE_DOC_TYPE.PLU
 
         if (procedureSelection in proceduresBySelection) {
           proceduresBySelection[procedureSelection].push(procedure)
@@ -143,19 +132,37 @@ export default {
     },
     proceduresLabel () {
       switch (this.selection) {
-        case 'plu':
+        case PROCEDURE_DOC_TYPE.PLU:
           return 'Documents d\'urbanisme communaux'
-        case 'plui':
+        case PROCEDURE_DOC_TYPE.PLUI:
           return 'Plans locaux d’urbanisme intercommunaux'
-        case 'scot':
+        case PROCEDURE_DOC_TYPE.SCOT:
           return 'Schémas de cohérence territoriale'
         default:
           return ''
       }
     },
     proceduresPage () {
-      return this.displayedProcedures
+      return this.selectedProcedures
         .slice((this.page - 1) * this.pageSize, this.page * this.pageSize)
+    },
+    selectedProcedures () {
+      if (!(this.selection in this.proceduresBySelection)) {
+        return []
+      }
+
+      const selectedProcedures = this.proceduresBySelection[this.selection]
+
+      return this.intermunicipalityCode || this.selection !== PROCEDURE_DOC_TYPE.PLU
+        ? selectedProcedures
+        : orderBy(
+          selectedProcedures,
+          ({ territorialAuthority }) =>
+            territorialAuthority
+              ? getSortableText(territorialAuthority.name)
+              : '',
+          'asc'
+        )
     },
     selection () {
       return this.$route.query.selection || null
@@ -166,14 +173,6 @@ export default {
     view () {
       return this.$route.query.vue || null
     }
-  },
-  async mounted () {
-    this.$tally('je6JAa', {
-      max: 1,
-      signupDelay: 30,
-      width: 650,
-      hideTitle: false
-    })
   },
   watch: {
     favoriteView: {
@@ -199,7 +198,11 @@ export default {
         ) {
           return
         }
-        for (const selection of ['plui', 'plu', 'scot']) {
+        for (const selection of [
+          PROCEDURE_DOC_TYPE.PLUI,
+          PROCEDURE_DOC_TYPE.PLU,
+          PROCEDURE_DOC_TYPE.SCOT
+        ]) {
           if (value[selection]?.length) {
             return this.$router.replace({
               query: {
@@ -214,29 +217,26 @@ export default {
     },
     territorialAuthority: {
       async handler (value) {
-        if (!process.client) {
+        if (!value) {
           return
         }
-        if (value) {
-          const codes = []
-          const existingCodes = {}
 
-          for (const { code, type } of [value, ...value.lowerMembers, ...value.members]) {
-            if (type === 'COM' && !existingCodes[code]) {
-              existingCodes[code] = true
-              codes.push(code)
-            }
-          }
-
-          this.proceduresLoading = true
-          this.procedures = await this.$procedureApi.listForTerritorialAuthorities(codes)
-          this.proceduresLoading = false
-        } else {
-          this.procedures = []
-        }
+        this.proceduresLoading = true
+        this.procedures = await this.$procedureApi.list({
+          territorialAuthorityCodes: [value.code]
+        })
+        this.proceduresLoading = false
       },
       immediate: true
     }
+  },
+  mounted () {
+    this.$tally('je6JAa', {
+      max: 1,
+      signupDelay: 30,
+      width: 650,
+      hideTitle: false
+    })
   },
   methods: {
     openIssueReportPopup () {
@@ -270,13 +270,13 @@ export default {
     <template #infos>
       <li>{{ displayedCode }}</li>
       <li v-if="territorialAuthority.members.length">
-        <PageDepartementsCollectivitesTowns
+        <PageCollectivitesTowns
           v-model="membersActive"
           :label="label"
           :towns="territorialAuthority.members"
         >
           Périmètre&nbsp;: {{ territorialAuthority.members.length }} membre{{ territorialAuthority.members.length === 1 ? '' : 's' }}
-        </PageDepartementsCollectivitesTowns>
+        </PageCollectivitesTowns>
       </li>
       <li>
         <DULink
@@ -357,12 +357,12 @@ export default {
           </template>
         </DUTabs>
       </DUGroup>
-      <PageDepartementsCollectivitesProceduresTable
+      <PageCollectivitesProceduresTable
         v-if="view === 'tableau'"
         :value="proceduresPage"
       />
       <template v-else>
-        <PageDepartementsCollectivitesProcedure
+        <PageCollectivitesProcedure
           v-for="procedure in proceduresPage"
           :key="procedure.id"
           :value="procedure"

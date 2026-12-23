@@ -5,7 +5,7 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
     async  addToCollabs (procedure, collabs, collectivite) {
       let toInsert = collabs.map(e => ({
         user_email: e.email,
-        project_id: procedure.project_id,
+        project_id: procedure.projectId,
         shared_by: $user.id,
         notified: false,
         role: 'write_frise',
@@ -15,7 +15,7 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
 
       const sender = {
         user_email: $user.email,
-        project_id: procedure.project_id ?? procedure.secondary_procedure_of.project_id,
+        project_id: procedure.projectId,
         shared_by: $user.id,
         notified: false,
         role: 'write_frise',
@@ -52,9 +52,9 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
         type: 'frp',
         procedure: {
           id: procedure.id,
-          project_id: procedure.project_id,
+          project_id: procedure.projectId,
           url: `/frise/${procedure.id}`,
-          name: $utils.formatProcedureName(procedure, collectivite)
+          name: procedure.name
         },
         title
       })
@@ -80,7 +80,7 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
       let legacyCollabs = []
       if (!procedure.shareable) {
         console.log('IS NOT SHAREABLE')
-        const adminDept = _.uniq(procedure.procedures_perimetres.map(p => p.departement))
+        const adminDept = _.uniq(procedure.towns.map(p => p.departmentCode))
         const { data: stateProfiles, error: errorStateProfiles } = await $supabase.from('profiles').select('*')
           .in('departement', adminDept)
           .eq('side', 'etat')
@@ -98,12 +98,11 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
 
       const { data: collabsData, error: errorCollabs } = await $supabase.from('projects_sharing')
         .select('*')
-        .eq('project_id', procedure.project_id)
+        .eq('project_id', procedure.projectId)
         .eq('role', 'write_frise')
         .order('created_at', { ascending: false })
 
       if (errorCollabs) { console.log('errorCollabs: ', errorCollabs) }
-      console.log('collabsData: ', collabsData, ' procedure.project_id: ', procedure.project_id)
       const emails = _.uniq(collabsData.flatMap(
         d => d.user_email
           ? d.user_email.split(';').map(e => e.replaceAll('"', '').trim().toLowerCase())
@@ -114,7 +113,7 @@ export default ({ $supabase, $utils, $user, $analytics, $nuxtApi }, inject) => {
       if (errorCollabs) { console.log('errorProfiles: ', errorProfiles) }
       const allCollaborators = [...profilesData ?? [], ...legacyCollabs ?? []]
       const formattedProfiles = allCollaborators.map((e) => {
-        if (e.user_id === procedure.owner_id) {
+        if (e.user_id === procedure.ownerId) {
           e.initiator = true
         }
         return $utils.formatProfileToCreator(e)

@@ -1,4 +1,6 @@
+import djangoApi from './django-api'
 import supabase from './supabase'
+import { getProcedure } from '~/plugins/procedure'
 
 export async function requireAuthenticated (req, validate = () => true) {
   const jwt = req.headers['supabase-authorization']
@@ -49,24 +51,15 @@ export async function requireProcedureSharable (req, validate = () => true) {
     throw new Error('Authentication failed')
   }
 
-  const { data: procedure, error: procedureError } = await supabase.from('procedures')
-    .select([
-      'collectivite_porteuse_id',
-      'procedures_perimetres(collectivite_code,collectivite_type)',
-      'project_id',
-      'shareable'
-    ].join(','))
-    .eq('id', procedureId)
-    .limit(1)
-    .maybeSingle()
+  const procedure = await getProcedure(djangoApi, procedureId)
 
-  if (procedureError || !procedure) {
+  if (!procedure) {
     throw new Error('Authentication failed')
   }
   if (procedure.shareable) {
     const { data: sharings, error: sharingsError } = await supabase.from('projects_sharing')
       .select('user_email')
-      .eq('project_id', procedure.project_id)
+      .eq('project_id', procedure.projectId)
       .eq('role', 'write_frise')
 
     if (sharingsError) {
@@ -83,16 +76,16 @@ export async function requireProcedureSharable (req, validate = () => true) {
     }
   } else if ((
     profile.side !== 'etat' ||
-    procedure.procedures_perimetres.every(
-      ({ departement }) => departement !== profile.departement
+    procedure.towns.every(
+      ({ departmentCode }) => departmentCode !== profile.departement
     )
   ) && (
     profile.side !== 'collectivite' ||
     (
-      procedure.collectivite_porteuse_id !== profile.collectivite_id &&
-      procedure.procedures_perimetres.every(perimetre =>
-        perimetre.collectivite_type !== 'COM' ||
-        perimetre.collectivite_code !== profile.collectivite_id
+      procedure.territorialAuthority?.code !== profile.collectivite_id &&
+      procedure.towns.every(town =>
+        town.type !== 'COM' ||
+        town.code !== profile.collectivite_id
       )
     )
   )) {

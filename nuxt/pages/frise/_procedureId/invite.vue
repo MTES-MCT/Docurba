@@ -142,22 +142,12 @@ export default
         })
       }
 
-      const {
-        data: procedure,
-        error: errorProcedure
-      } = await this.$supabase.from('procedures').select('*, procedures_perimetres(*), secondary_procedure_of(id, project_id)')
-        .eq('id', this.$route.params.procedureId)
-
-      if (errorProcedure) { throw errorProcedure }
-
-      this.procedure = procedure[0]
-      this.procedure.project_id = this.procedure.project_id ?? this.procedure.secondary_procedure_of.project_id
-      console.log('this.procedure.project_id  :::: ', this.procedure.project_id)
-      const perimetre = this.procedure.procedures_perimetres.filter(c => c.type === 'COM')
+      this.procedure = await this.$procedureApi.get(this.$route.params.procedureId)
+      const perimetre = this.procedure.towns.filter(c => c.type === 'COM')
       this.collectivite = await this.$collectiviteApi.getFromCode(
         perimetre.length === 1
           ? perimetre[0].code
-          : this.procedure.collectivite_porteuse_id,
+          : this.procedure.territorialAuthorityCode,
         {
           avec_groupements: true,
           avec_membres: true
@@ -180,7 +170,7 @@ export default
     async bypass () {
       const sender = {
         user_email: this.$user.email,
-        project_id: this.procedure.project_id,
+        project_id: this.procedure.projectId,
         shared_by: this.$user.id,
         notified: false,
         role: 'write_frise',
@@ -211,5 +201,4 @@ export default
 background-color: white;
 opacity: 0;
 }
-</style>>
 </style>

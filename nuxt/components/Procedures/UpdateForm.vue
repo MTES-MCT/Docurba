@@ -80,7 +80,7 @@ export default {
   },
   computed: {
     isLoaded () {
-      return this.loaded && (this.procedure.is_principale || this.procedureParent !== null)
+      return this.loaded && (!this.procedure.parentId || this.procedureParent !== null)
     },
     topicOtherCommentSelected () {
       return this.topics.some(e => e.text === 'Autre')
@@ -88,13 +88,8 @@ export default {
   },
   async mounted () {
     try {
-      const { data: resultProcedure } = await this.$supabase.from('procedures')
-        .select('id, owner_id, secondary_procedure_of, doc_type, type, numero, name, is_principale, collectivite_porteuse_id, secondary_procedure_of(name, doc_type), procedures_perimetres(collectivite_code)')
-        .eq('id', this.procedureId)
-      const procedure = resultProcedure[0]
-
+      this.procedure = await this.$procedureApi.get(this.procedureId)
       this.loaded = true
-      this.procedure = procedure
 
       this.topicsItems = await this.getTopicsDefaultItems()
       const topicsResponse = await this.getTopics()
