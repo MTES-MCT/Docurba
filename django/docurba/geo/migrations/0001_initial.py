@@ -127,6 +127,8 @@ class Migration(migrations.Migration):
                         on_delete=django.db.models.deletion.CASCADE,
                         to="core.departement",
                         verbose_name="département",
+                        null=True,
+                        blank=True,
                     ),
                 ),
             ],

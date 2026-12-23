@@ -13,8 +13,15 @@ class Zone(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     code = models.CharField(verbose_name="code", max_length=50)
     # NOTE(cms): this model should be moved in the geo app.
+    # It may be blank when the departement does not exists anymore,
+    # ie. Corse.
+    # They should be imported.
     departement = models.ForeignKey(
-        "core.Departement", verbose_name="département", on_delete=models.CASCADE
+        "core.Departement",
+        verbose_name="département",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
     )
     name = models.CharField(verbose_name="nom", max_length=50)
     name_with_article = models.CharField(verbose_name="nom", max_length=50)

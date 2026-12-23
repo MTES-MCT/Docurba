@@ -131,6 +131,15 @@ def get_or_create_new_town_from_merger(group, row, date, wet_run):
     return new_zone, new_town_row
 
 
+def get_department_if_exists(code):
+    try:
+        departement = geo_utils.department_from_postcode(code)
+    except Exception:
+        logger.info(f"Departement from {code=} not found.")
+        departement = None
+    return departement
+
+
 def get_or_create_zone(
     zone_type,
     code,
@@ -147,7 +156,7 @@ def get_or_create_zone(
             code=code,
             started_at=started_at,
             defaults={
-                "departement": geo_utils.department_from_postcode(code),
+                "departement": get_department_if_exists(code),
                 "name": name,
                 "name_with_article": name_with_article,
                 "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[name_type],
@@ -239,10 +248,20 @@ class Command(BaseCommand):
             "LIBELLE_AP": "name_with_article_after",
         }
         df = df.rename(columns=mapping)
+        df = df.astype(object).where(pd.notna(df), None)
+
         df["date"] = pd.to_datetime(df["date"], utc=True)
+        df["town_code_before"] = df["town_code_before"].where(
+            df["town_code_before"].isna(),
+            df["town_code_before"].astype(str).str.zfill(5),
+        )
+        df["town_code_after"] = df["town_code_after"].where(
+            df["town_code_after"].isna(),
+            df["town_code_after"].astype(str).str.zfill(5),
+        )
+
         df["modification_type"] = df["modification_type"].astype(int)
         # Ensure NaN are converted to None.
-        df = df.astype(object).where(pd.notna(df), None)
 
         # Ascending order by default.
         df = df.sort_values(by="date")
@@ -313,7 +332,12 @@ class Command(BaseCommand):
                             if old_zone.type == "ARM" and new_zone.type == "ARM":
                                 town = old_zone.new_zones.filter(type="COM").first()
                                 # The old arrondissement will still be part of town.old_zone. We will need to clean it manually of filter by active arrondissement.
-                                town.old_zones.add(new_zone)
+                                if town is None:
+                                    logger.info(
+                                        f"This arrondissement has not been linked to its town: {new_zone.code=}"
+                                    )
+                                else:
+                                    town.old_zones.add(new_zone)
 
                 # Restoration
                 case 21:
@@ -370,7 +394,7 @@ class Command(BaseCommand):
                                 ended_at__isnull=True,
                                 defaults={
                                     "started_at": date,
-                                    "departement": geo_utils.department_from_postcode(
+                                    "departement": get_department_if_exists(
                                         row.town_code_after
                                     ),
                                     "name": row.name_after,
@@ -396,6 +420,17 @@ class Command(BaseCommand):
                             wet_run=wet_run,
                         )
                         if wet_run:
+                            qs = geo_models.Zone.objects.filter(
+                                type=row.town_type_after,
+                                code=row.town_code_after,
+                                started_at__lte=date,
+                                ended_at__isnull=True,
+                            )
+                            if qs.count() > 1:
+                                raise Exception(
+                                    f"Multiple results: {row.original_row_nb=}"
+                                )
+
                             new_zone, _ = geo_models.Zone.objects.get_or_create(
                                 type=row.town_type_after,
                                 code=row.town_code_after,
@@ -403,7 +438,7 @@ class Command(BaseCommand):
                                 ended_at__isnull=True,
                                 defaults={
                                     "started_at": date,
-                                    "departement": geo_utils.department_from_postcode(
+                                    "departement": get_department_if_exists(
                                         row.town_code_after
                                     ),
                                     "name": row.name_after,
@@ -510,7 +545,7 @@ class Command(BaseCommand):
                                 ended_at__isnull=True,
                                 defaults={
                                     "started_at": date,
-                                    "departement": geo_utils.department_from_postcode(
+                                    "departement": get_department_if_exists(
                                         row.town_code_after
                                     ),
                                     "name": row.name_after,

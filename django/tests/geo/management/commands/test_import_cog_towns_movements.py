@@ -13,6 +13,11 @@ from tests.core import factories as core_factories
 @pytest.fixture
 def departements():
     region = core_factories.RegionFactory(code_insee="2", nom="")
+    departement_04 = core_factories.DepartementFactory(
+        code_insee="04",
+        nom="?",
+        region=region,
+    )
     departement_13 = core_factories.DepartementFactory(
         code_insee="13",
         nom="Bouches-du-Rhône",
@@ -577,7 +582,7 @@ class TestImportCogMovements:
     ):
         # "35","2017-01-01","COMD","60196","2","DELUGE","Déluge","Le Déluge","COM","60196","3","DRENNE","Drenne","La Drenne"
         self._call_command()
-        pass
+        raise
         # TODO
 
     def test_41_departement_update(
@@ -630,3 +635,19 @@ class TestImportCogMovements:
         assert totes_old.new_zones.count() == 1
         assert totes_old.new_zones.first() == totes_new
         assert totes_old.ending_reason == geo_enums.ZoneEndingReason.COUNTY_TOWN_UPDATE
+
+    def test_departement_from_code_insee(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        self._call_command()
+        # "50","1990-02-01","COMA","14697","0","TOTES","Tôtes","Tôtes","COMA","14624","0","SAINT MARTIN DE FRESNAY","Saint-Martin-de-Fresnay","Saint-Martin-de-Fresnay"
+
+        ventiseri_old = geo_models.Zone.objects.get(
+            code="20342",
+            type="COM",
+            started_at=geo_models.Zone.DEFAULT_STARTED_AT,
+        )
+        assert ventiseri_old.departement is None
