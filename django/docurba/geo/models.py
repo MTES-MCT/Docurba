@@ -12,6 +12,7 @@ class Zone(models.Model):
 
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     code = models.CharField(verbose_name="code", max_length=50)
+    # NOTE(cms): this model should be moved in the geo app.
     departement = models.ForeignKey(
         "core.Departement", verbose_name="département", on_delete=models.CASCADE
     )
@@ -33,9 +34,10 @@ class Zone(models.Model):
         verbose_name="Raison de la clôture",
     )
 
-    # NOTE(cms): this model should be moved in the geo app.
     started_at = models.DateTimeField("date de début")
     ended_at = models.DateTimeField(verbose_name="date de fin", blank=True, null=True)
+    created_at = models.DateTimeField("Date de création", auto_now_add=True)
+    updated_at = models.DateTimeField("Date de mise à jour", auto_now=True, null=True)
 
     old_zones = models.ManyToManyField(
         "self",

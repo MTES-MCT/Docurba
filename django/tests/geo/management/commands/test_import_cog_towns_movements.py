@@ -13,9 +13,24 @@ from tests.core import factories as core_factories
 @pytest.fixture
 def departements():
     region = core_factories.RegionFactory(code_insee="2", nom="")
+    departement_13 = core_factories.DepartementFactory(
+        code_insee="13",
+        nom="Bouches-du-Rhône",
+        region=region,
+    )
+    departement_14 = core_factories.DepartementFactory(
+        code_insee="14",
+        nom="?",
+        region=region,
+    )
     departement_15 = core_factories.DepartementFactory(
         code_insee="15",
         nom="Cantal",
+        region=region,
+    )
+    departement_50 = core_factories.DepartementFactory(
+        code_insee="50",
+        nom="?",
         region=region,
     )
     departement_60 = core_factories.DepartementFactory(
@@ -28,6 +43,11 @@ def departements():
         nom="Puy-de-Dôme",
         region=region,
     )
+    departement_69 = core_factories.DepartementFactory(
+        code_insee="69",
+        nom="Rhône",
+        region=region,
+    )
     departement_79 = core_factories.DepartementFactory(
         code_insee="79",
         nom="Deux-Sèvres",
@@ -36,6 +56,11 @@ def departements():
     departement_80 = core_factories.DepartementFactory(
         code_insee="80",
         nom="Somme",
+        region=region,
+    )
+    departement_971 = core_factories.DepartementFactory(
+        code_insee="971",
+        nom="La Guadeloupe",
         region=region,
     )
     departement_974 = core_factories.DepartementFactory(
@@ -212,6 +237,130 @@ class TestImportCogMovements:
         assert new_town_rouget.new_zones.count() == 0
         assert new_town_rouget.old_zones.first() == old_town
 
+        # Arrondissement creation or split
+        marseille = geo_models.Zone.objects.get(
+            code="13055", type="COM", ended_at__isnull=True
+        )
+        first_arrmt = geo_models.Zone.objects.get(
+            code="13201", type="ARM", ended_at__isnull=True
+        )
+        assert marseille.old_zones.count() == 2  # 2 arrondissements
+        assert marseille.new_zones.count() == 0
+        assert first_arrmt.new_zones.count() == 1
+        assert first_arrmt.old_zones.count() == 0
+        assert first_arrmt.new_zones.first() == marseille
+
+        # Arrondissement split.
+        lyon = geo_models.Zone.objects.get(
+            code="69000", type="COM", ended_at__isnull=True
+        )
+        lyon_seventh_new_arrmt = geo_models.Zone.objects.get(
+            code="69387", type="ARM", ended_at__isnull=True
+        )
+        lyon_eighteenth_arrmt = geo_models.Zone.objects.get(
+            code="69388", type="ARM", ended_at__isnull=True
+        )
+        assert lyon.old_zones.count() == 3  # 2 arrondissements + the old one
+        assert lyon.new_zones.count() == 0
+        assert lyon_seventh_new_arrmt.new_zones.count() == 1
+        assert lyon_seventh_new_arrmt.old_zones.count() == 1
+        assert lyon_seventh_new_arrmt.new_zones.first() == lyon
+        assert lyon_eighteenth_arrmt.new_zones.count() == 1
+        assert lyon_eighteenth_arrmt.old_zones.count() == 1
+        assert lyon_eighteenth_arrmt.new_zones.first() == lyon
+
+    def test_30_removal(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        # Commune deleted. 2 cases.2007-02-23
+        self._call_command()
+        saint_barthelemy = geo_models.Zone.objects.get(
+            code="97123",
+            type="COM",
+            ended_at=dt.datetime(2007, 2, 22, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        assert saint_barthelemy.old_zones.count() == 0
+        assert saint_barthelemy.new_zones.count() == 0
+        assert saint_barthelemy.ending_reason == geo_enums.ZoneEndingReason.REMOVAL
+
+        # Commune merged into a new town.
+        old_saint_martin_longueau = geo_models.Zone.objects.get(
+            code="60587",
+            type="COM",
+            ended_at=dt.datetime(1951, 7, 8, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        new_saint_martin_longueau = geo_models.Zone.objects.get(
+            code="60587",
+            type="COM",
+            started_at=dt.datetime(1951, 7, 9, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        sarron = geo_models.Zone.objects.get(
+            code="60606",
+            type="COM",
+            ended_at=dt.datetime(1951, 7, 8, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        assert (
+            old_saint_martin_longueau.ending_reason
+            == geo_enums.ZoneEndingReason.REMOVAL
+        )
+        assert old_saint_martin_longueau.new_zones.count() == 1
+        assert old_saint_martin_longueau.new_zones.first() == new_saint_martin_longueau
+        assert sarron.ending_reason == geo_enums.ZoneEndingReason.REMOVAL
+        assert sarron.new_zones.count() == 1
+        assert sarron.new_zones.first() == new_saint_martin_longueau
+
+    def test_31_simple_merge(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        self._call_command()
+        # Case 1: one line.
+        saint_leger_old = geo_models.Zone.objects.get(
+            code="79264",
+            type="COM",
+            ended_at=dt.datetime(1972, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        saint_leger_new = geo_models.Zone.objects.get(
+            code="79264",
+            type="COM",
+            started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        assert saint_leger_old.old_zones.count() == 0
+        assert saint_leger_old.new_zones.count() == 1
+        assert saint_leger_old.new_zones.first() == saint_leger_new
+        assert saint_leger_old.ending_reason == geo_enums.ZoneEndingReason.SIMPLE_MERGER
+        assert saint_leger_new.ended_at is None
+
+        # Case 2: multiple lines.
+        mandailles_old = geo_models.Zone.objects.get(
+            code="15113",
+            type="COM",
+            ended_at=dt.datetime(1972, 11, 30, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        mandailles_new = geo_models.Zone.objects.get(
+            code="15113",
+            type="COM",
+            started_at=dt.datetime(1972, 12, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        saint_julien = geo_models.Zone.objects.get(
+            code="15193",
+            type="COM",
+            ended_at=dt.datetime(1972, 11, 30, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        assert mandailles_old.old_zones.count() == 0
+        assert mandailles_old.new_zones.count() == 1
+        assert mandailles_old.new_zones.first() == mandailles_new
+        assert mandailles_old.ending_reason == geo_enums.ZoneEndingReason.SIMPLE_MERGER
+        assert mandailles_new.ended_at is None
+        assert mandailles_new.old_zones.count() == 2
+        assert saint_julien.new_zones.count() == 1
+        assert saint_julien.new_zones.first() == mandailles_new
+
     def test_33_association_merger_coma(
         self,
         caplog: pytest.LogCaptureFixture,
@@ -380,3 +529,104 @@ class TestImportCogMovements:
         assert mauleon_old.old_zones.first() == saint_amand_sur_sevre_coma
 
         # TODO: test COMD restoration
+
+    def test_34_from_comd_to_simple_merger(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        self._call_command()
+        dreslincourt_coma = geo_models.Zone.objects.get(
+            code="60202",
+            type="COMA",
+            ended_at=dt.datetime(2008, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        old_ribecourt_drelincourt = geo_models.Zone.objects.get(
+            code="60537",
+            type="COM",
+            ended_at=dt.datetime(2008, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        new_ribecourt_drelincourt = geo_models.Zone.objects.get(
+            code="60537",
+            type="COM",
+            started_at=dt.datetime(2009, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        assert dreslincourt_coma.new_zones.count() == 2
+        assert old_ribecourt_drelincourt in dreslincourt_coma.new_zones.all()
+        assert new_ribecourt_drelincourt in dreslincourt_coma.new_zones.all()
+
+        assert new_ribecourt_drelincourt.old_zones.count() == 2
+        assert old_ribecourt_drelincourt in new_ribecourt_drelincourt.old_zones.all()
+        assert dreslincourt_coma in new_ribecourt_drelincourt.old_zones.all()
+
+        assert (
+            dreslincourt_coma.ending_reason
+            == geo_enums.ZoneEndingReason.FROM_COMA_TO_SIMPLE_MERGER
+        )
+        assert (
+            old_ribecourt_drelincourt.ending_reason
+            == geo_enums.ZoneEndingReason.FROM_COMA_TO_SIMPLE_MERGER
+        )
+
+    def test_35_comd_removal(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        # "35","2017-01-01","COMD","60196","2","DELUGE","Déluge","Le Déluge","COM","60196","3","DRENNE","Drenne","La Drenne"
+        self._call_command()
+        pass
+        # TODO
+
+    def test_41_departement_update(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        self._call_command()
+        # "41","2018-01-01","COM","14513","0","PONT FARCY","Pont-Farcy","Pont-Farcy","COM","50649","0","PONT FARCY","Pont-Farcy","Pont-Farcy"
+
+        pont_farcy_old = geo_models.Zone.objects.get(
+            code="14513",
+            type="COM",
+            ended_at=dt.datetime(2017, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        pont_farcy_new = geo_models.Zone.objects.get(
+            code="50649",
+            type="COM",
+            started_at=dt.datetime(2018, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        assert pont_farcy_old.new_zones.count() == 1
+        assert pont_farcy_old.new_zones.first() == pont_farcy_new
+        assert (
+            pont_farcy_old.ending_reason
+            == geo_enums.ZoneEndingReason.DEPARTEMENT_UPDATE
+        )
+        assert pont_farcy_old.departement.code_insee == "14"
+        assert pont_farcy_new.departement.code_insee == "50"
+
+    def test_50_county_town_update(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        self._call_command()
+        # "50","1990-02-01","COMA","14697","0","TOTES","Tôtes","Tôtes","COMA","14624","0","SAINT MARTIN DE FRESNAY","Saint-Martin-de-Fresnay","Saint-Martin-de-Fresnay"
+
+        totes_old = geo_models.Zone.objects.get(
+            code="14697",
+            type="COMA",
+            ended_at=dt.datetime(1990, 1, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+        )
+        totes_new = geo_models.Zone.objects.get(
+            code="14624",
+            type="COMA",
+            started_at=dt.datetime(1990, 2, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        )
+        assert totes_old.new_zones.count() == 1
+        assert totes_old.new_zones.first() == totes_new
+        assert totes_old.ending_reason == geo_enums.ZoneEndingReason.COUNTY_TOWN_UPDATE
