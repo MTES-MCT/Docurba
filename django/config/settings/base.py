@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "pghistory",
     "docurba.core",
     "docurba.surveys",
+    "docurba.territorial_authorities",
     "docurba.users",
     "docurba.api",
     "docurba.geo",
