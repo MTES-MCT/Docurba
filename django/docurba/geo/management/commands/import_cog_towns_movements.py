@@ -1,7 +1,5 @@
-import csv
 import datetime as dt
 import logging
-from pathlib import Path
 
 import pandas as pd
 from django.conf import settings

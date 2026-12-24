@@ -1,18 +1,13 @@
-import csv
-import datetime as dt
 import logging
-from pathlib import Path
 
 import pandas as pd
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
-from django.db import connection, models, transaction
+from django.db import transaction
 
 from docurba.core import models as core_models
 from docurba.geo import enums as geo_enums
 from docurba.geo import models as geo_models
-from docurba.utils import geo as geo_utils
-from docurba.utils.date import end_of_day
 
 pd.set_option("display.max_rows", 500)
 pd.set_option("display.max_columns", None)
