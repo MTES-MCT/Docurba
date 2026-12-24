@@ -33,6 +33,10 @@ class TerritorialAuthorityQuerySet(models.QuerySet):
 
 class TerritorialAuthority(models.Model):
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
+    started_at = models.DateTimeField("date de début")
+    ended_at = models.DateTimeField(verbose_name="date de fin", blank=True, null=True)
+    created_at = models.DateTimeField("Date de création", auto_now_add=True)
+    updated_at = models.DateTimeField("Date de mise à jour", auto_now=True, null=True)
     category = models.CharField(
         choices=authorities_enums.TerritorialAuthorityCategory.choices
     )
@@ -49,6 +53,11 @@ class TerritorialAuthority(models.Model):
     has_schema_jurisdiction = models.BooleanField(default=False)
     name = models.CharField()
     siren = models.CharField(blank=True, verbose_name="SIREN", max_length=9)
+    update_source_type = models.CharField(
+        choices=authorities_enums.UpdateSourceType.choices,
+        default=authorities_enums.UpdateSourceType.BANATIC,
+    )
+    update_source_filename = models.CharField(blank=True)
     groups = models.ManyToManyField(
         "self",
         related_name="members",

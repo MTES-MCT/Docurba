@@ -65,3 +65,8 @@ class TerritorialAuthorityType(models.TextChoices):
             cls.METRO,
         ]
         return {member.value: member for member in cls if member in enums}
+
+
+class UpdateSourceType(models.TextChoices):
+    MANUAL = "MANUAL", "Manuel"
+    BANATIC = "BANATIC", "Banatic"
