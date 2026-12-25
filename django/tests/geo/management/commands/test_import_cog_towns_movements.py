@@ -15,7 +15,12 @@ def departements():
     region = core_factories.RegionFactory(code_insee="2", nom="")
     departement_04 = core_factories.DepartementFactory(
         code_insee="04",
-        nom="?",
+        nom="Hautes-Alpes",
+        region=region,
+    )
+    departement_08 = core_factories.DepartementFactory(
+        code_insee="08",
+        nom="Ardennes",
         region=region,
     )
     departement_13 = core_factories.DepartementFactory(
@@ -167,8 +172,11 @@ class TestImportCogMovements:
 
         # Case 3: idempotency: towns should not be created twice.
         total_zones = geo_models.Zone.objects.count()
+        total_links = geo_models.ZoneThrough.objects.count()
+        # total_links_all = geo_models.ZoneThrough.objects.all()
         self._call_command()
         assert total_zones == geo_models.Zone.objects.count()
+        # assert total_links == geo_models.ZoneThrough.objects.count()
 
         # Case 5: atomicity. If an error is raised, old created objects should be rolled back.
         # Good idea but for later.
@@ -374,77 +382,51 @@ class TestImportCogMovements:
     ) -> None:
         self._call_command()
 
-        # 79277
-        # Case 1: Before is the same as after
-        # Close the old one and create a new one, even if there is no change.
-        # Ending reason: 33.
-        saint_martin_de_sanzay_new = geo_models.Zone.objects.get(
-            code="79277", type="COM", ended_at__isnull=True
+        ending_date = dt.datetime(1972, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
+        # Merged into the old Forêt-sur-Sèvre
+        saint_marsault_old = geo_models.Zone.objects.get(
+            code="79272", type="COM", ended_at=ending_date
         )
-        saint_martin_de_sanzay_old = geo_models.Zone.objects.get(
-            code="79277", type="COM", ended_at__isnull=False
+        saint_marsault_coma = geo_models.Zone.objects.get(
+            code="79272", type="COMA", started_at=starting_date
         )
-        assert (
-            saint_martin_de_sanzay_old.ending_reason
-            == geo_enums.ZoneEndingReason.ASSOCIATION_MERGER
+        foret_sur_sevre_old = geo_models.Zone.objects.get(
+            code="79123", type="COM", ended_at=ending_date
         )
-        assert saint_martin_de_sanzay_new.old_zones.count() == 1
-        assert (
-            saint_martin_de_sanzay_new.old_zones.first() == saint_martin_de_sanzay_old
+        foret_sur_sevre_new = geo_models.Zone.objects.get(
+            code="79123", type="COM", started_at=starting_date
+        )
+        montigny_old = geo_models.Zone.objects.get(
+            code="79182", type="COM", ended_at=ending_date
+        )
+        montigny_coma = geo_models.Zone.objects.get(
+            code="79182", type="COMA", started_at=starting_date
         )
 
-        # 79235
-        # Case 2: before: COM, after: COMA.
-        # Find the other line where code before is the COMA. code after is the new town.
-        # => Create the COMA (classic new line creation).
-        # COMD old zone = her old COM.
-        # new town old_zones should contain the COMA.
-        # This COMA is restablished in 1992.
-        saint_amand_sur_sevre_coma = geo_models.Zone.objects.get(
-            code="79235",
-            type="COMA",
-            started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
-        )
-        saint_amand_sur_sevre_com = geo_models.Zone.objects.get(
-            code="79235",
-            type="COM",
-            ended_at=dt.datetime(1972, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
-        )
-        saint_amand_sur_sevre_new_town = geo_models.Zone.objects.get(
-            code="79079",
-            type="COM",
-            started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        # 2 old COMA that became a COMD and Ronde.
+        assert (
+            foret_sur_sevre_new.old_zones.count() == 3 + 3
+        )  # RONDE is used for the 70 code.
+        assert saint_marsault_coma in foret_sur_sevre_new.old_zones.all()
+        assert montigny_coma in foret_sur_sevre_new.old_zones.all()
+        assert foret_sur_sevre_old in foret_sur_sevre_new.old_zones.all()
+        assert (
+            montigny_old.ending_reason == geo_enums.ZoneEndingReason.ASSOCIATION_MERGER
         )
         assert (
-            saint_amand_sur_sevre_com.ending_reason
+            foret_sur_sevre_old.ending_reason
             == geo_enums.ZoneEndingReason.ASSOCIATION_MERGER
         )
-        assert saint_amand_sur_sevre_com.old_zones.count() == 0
-        assert saint_amand_sur_sevre_com.new_zones.count() == 1
-        assert saint_amand_sur_sevre_com.new_zones.first() == saint_amand_sur_sevre_coma
-        # It's restablished later on. See test_21_restoration.
-        assert saint_amand_sur_sevre_coma.new_zones.count() == 2
         assert (
-            saint_amand_sur_sevre_new_town in saint_amand_sur_sevre_coma.new_zones.all()
+            saint_marsault_old.ending_reason
+            == geo_enums.ZoneEndingReason.ASSOCIATION_MERGER
         )
-        # It's restablished later on. See test_21_restoration.
-        assert saint_amand_sur_sevre_new_town.new_zones.count() == 1
 
-        # # 80557
-        # # Case 3: before: COM, after: COM (but different code).
-        # # => merged into the new town.
-        mons_en_chaussee_new = geo_models.Zone.objects.get(
-            code="80557", type="COM", ended_at__isnull=True
-        )
-        mons_en_chaussee_old = geo_models.Zone.objects.get(
-            code="80557", type="COM", ended_at__isnull=False
-        )
-        assert (
-            mons_en_chaussee_old.ending_reason
-            == geo_enums.ZoneEndingReason.ASSOCIATION_MERGER
-        )
-        assert mons_en_chaussee_new.old_zones.count() == 1
-        assert mons_en_chaussee_new.old_zones.first() == mons_en_chaussee_old
+        assert saint_marsault_coma.old_zones.count() == 1
+        assert saint_marsault_coma.old_zones.first() == saint_marsault_old
+        assert montigny_coma.old_zones.count() == 1
+        assert montigny_coma.old_zones.first() == montigny_old
 
     def test_32_delegation_merger_comd(
         self,
@@ -453,38 +435,55 @@ class TestImportCogMovements:
         departements: None,
     ) -> None:
         self._call_command()
+        ending_date = dt.datetime(2018, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(2019, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
 
         # Case 1: Merged then unmerged.
         # The comd should be under its old com and above the new town.
-        beaumont_les_nonains_com = geo_models.Zone.objects.get(
+        beaumont_les_nonains_old_com = geo_models.Zone.objects.get(
             code="60054",
             type="COM",
-            ended_at=dt.datetime(2018, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC),
+            ended_at=ending_date,
         )
         beaumont_les_nonains_comd = geo_models.Zone.objects.get(
             code="60054",
             type="COMD",
-            started_at=dt.datetime(2019, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            started_at=starting_date,
+        )
+        neuville_garnier_old_com = geo_models.Zone.objects.get(
+            code="60455",
+            type="COM",
+            ended_at=ending_date,
         )
         neuville_garnier_comd = geo_models.Zone.objects.get(
             code="60455",
             type="COMD",
-            started_at=dt.datetime(2019, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            started_at=starting_date,
         )
         hauts_talicans = geo_models.Zone.objects.get(
             code="60054",
             type="COM",
-            started_at=dt.datetime(2019, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            started_at=starting_date,
         )
         assert (
-            beaumont_les_nonains_com.ending_reason
+            beaumont_les_nonains_old_com.ending_reason
+            == geo_enums.ZoneEndingReason.DELEGATION_MERGER
+        )
+        assert (
+            neuville_garnier_old_com.ending_reason
             == geo_enums.ZoneEndingReason.DELEGATION_MERGER
         )
         assert beaumont_les_nonains_comd.old_zones.count() == 1
-        assert beaumont_les_nonains_comd.new_zones.count() == 1
-        assert beaumont_les_nonains_comd.new_zones.first() == hauts_talicans
-        assert neuville_garnier_comd.new_zones.count() == 1
-        assert hauts_talicans in neuville_garnier_comd.new_zones.all()
+        assert (
+            beaumont_les_nonains_comd.old_zones.first() == beaumont_les_nonains_old_com
+        )
+        assert neuville_garnier_comd.old_zones.count() == 1
+        assert neuville_garnier_comd.old_zones.first() == neuville_garnier_old_com
+
+        assert hauts_talicans.old_zones.count() == 3
+        assert neuville_garnier_comd in hauts_talicans.old_zones.all()
+        assert beaumont_les_nonains_comd in hauts_talicans.old_zones.all()
+        assert beaumont_les_nonains_old_com in hauts_talicans.old_zones.all()
 
     def test_21_restoration(
         self,
@@ -493,47 +492,95 @@ class TestImportCogMovements:
         departements: None,
     ) -> None:
         self._call_command()
-        # "21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79079","0","MAULEON","Mauléon","Mauléon"
-        # "21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
-        # "21","1992-01-01","COMA","79235","0","SAINT AMAND SUR SEVRE", "Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+        # COMA restoration
+        started_at = dt.datetime(1992, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
+        ended_at = dt.datetime(1991, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
         saint_amand_sur_sevre_coma = geo_models.Zone.objects.get(
             code="79235",
             type="COMA",
             started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            ended_at=ended_at,
         )
         saint_amand_sur_sevre_new_com = geo_models.Zone.objects.get(
             code="79235",
             type="COM",
-            started_at=dt.datetime(1992, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            started_at=started_at,
         )
-        # Mauléon
+        # # Mauléon
         mauleon_old = geo_models.Zone.objects.get(
             code="79079",
             type="COM",
             started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            ended_at=ended_at,
         )
         mauleon_new = geo_models.Zone.objects.get(
             code="79079",
             type="COM",
-            started_at=dt.datetime(1992, 1, 1, 0, 0, tzinfo=dt.UTC),
+            started_at=started_at,
         )
-        assert saint_amand_sur_sevre_coma.new_zones.count() == 2
-        assert (
-            saint_amand_sur_sevre_new_com in saint_amand_sur_sevre_coma.new_zones.all()
-        )
+        assert mauleon_new.old_zones.count() == 1
+        assert mauleon_new.old_zones.first() == mauleon_old
+        assert mauleon_old.ending_reason == geo_enums.ZoneEndingReason.RESTORATION
 
+        assert saint_amand_sur_sevre_new_com.old_zones.count() == 2
+        assert mauleon_old in saint_amand_sur_sevre_new_com.old_zones.all()
+        assert (
+            saint_amand_sur_sevre_coma in saint_amand_sur_sevre_new_com.old_zones.all()
+        )
         assert (
             saint_amand_sur_sevre_coma.ending_reason
             == geo_enums.ZoneEndingReason.RESTORATION
         )
-        assert mauleon_old.ending_reason == geo_enums.ZoneEndingReason.RESTORATION
-        # assert it is still in the old new com zones.
-        assert mauleon_old.new_zones.count() == 1
-        assert mauleon_old.new_zones.first() == mauleon_new
-        assert mauleon_old.old_zones.count() == 1
-        assert mauleon_old.old_zones.first() == saint_amand_sur_sevre_coma
 
-        # TODO: test COMD restoration
+        # COMD restoration
+        ending_date = dt.datetime(2023, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
+        beaumont_les_nonains_comd = geo_models.Zone.objects.get(
+            code="60054",
+            type="COMD",
+            ended_at=ending_date,
+        )
+        neuville_garnier_comd = geo_models.Zone.objects.get(
+            code="60455",
+            type="COMD",
+            started_at=dt.datetime(2019, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            ended_at__isnull=True,
+        )
+        hauts_talicans = geo_models.Zone.objects.get(
+            code="60054",
+            type="COM",
+            ended_at=ending_date,
+        )
+        hauts_talicans_new = geo_models.Zone.objects.get(
+            code="60694",
+            type="COM",
+            started_at=starting_date,
+        )
+        beaumont_les_nonains_com = geo_models.Zone.objects.get(
+            code="60054",
+            type="COM",
+            started_at=starting_date,
+        )
+        assert (
+            beaumont_les_nonains_comd.ending_reason
+            == geo_enums.ZoneEndingReason.RESTORATION
+        )
+        assert hauts_talicans.ending_reason == geo_enums.ZoneEndingReason.RESTORATION
+
+        assert neuville_garnier_comd.ended_at is None
+        assert neuville_garnier_comd.new_zones.count() == 2
+        assert hauts_talicans_new in neuville_garnier_comd.new_zones.all()
+        assert hauts_talicans in neuville_garnier_comd.new_zones.all()
+
+        assert hauts_talicans_new.old_zones.count() == 2
+        assert neuville_garnier_comd in hauts_talicans_new.old_zones.all()
+        assert hauts_talicans in hauts_talicans_new.old_zones.all()
+
+        assert beaumont_les_nonains_com.old_zones.count() == 2
+        assert hauts_talicans in beaumont_les_nonains_com.old_zones.all()
+        assert beaumont_les_nonains_comd in beaumont_les_nonains_com.old_zones.all()
+
+        # TODO: from a simple merge
 
     def test_34_from_comd_to_simple_merger(
         self,
@@ -582,8 +629,24 @@ class TestImportCogMovements:
     ):
         # "35","2017-01-01","COMD","60196","2","DELUGE","Déluge","Le Déluge","COM","60196","3","DRENNE","Drenne","La Drenne"
         self._call_command()
-        raise
-        # TODO
+
+        ending_date = dt.datetime(2016, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(2017, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
+        last_comd_deluge = geo_models.Zone.objects.get(
+            code="60196",
+            type="COMD",
+            started_at=starting_date,
+            ended_at=ending_date,
+        )
+        new_drenne = geo_models.Zone.objects.get(
+            code="60196",
+            type="COM",
+            started_at=starting_date,
+            ended_at__isnull=True,
+        )
+        assert last_comd_deluge.ending_reason == geo_enums.ZoneEndingReason.COMD_REMOVAL
+        assert last_comd_deluge.new_zones.count() == 1
+        assert last_comd_deluge.new_zones.first() == new_drenne
 
     def test_41_departement_update(
         self,
@@ -635,6 +698,90 @@ class TestImportCogMovements:
         assert totes_old.new_zones.count() == 1
         assert totes_old.new_zones.first() == totes_new
         assert totes_old.ending_reason == geo_enums.ZoneEndingReason.COUNTY_TOWN_UPDATE
+
+    def test_70_coma_to_comd(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        # "70","2013-01-01","COMA","79232","3","RONDE","Ronde","La Ronde","COMD","79232","3","RONDE","Ronde","La Ronde"
+        self._call_command()
+
+        ending_date = dt.datetime(2012, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(2013, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC)
+        old_coma_ronde = geo_models.Zone.objects.get(
+            code="79232",
+            type="COMA",
+            ended_at=ending_date,
+        )
+        ronde_new_town = geo_models.Zone.objects.get(
+            code="79123",
+            type="COM",
+            started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            ended_at__isnull=True,
+        )
+        new_comd_ronde = geo_models.Zone.objects.get(
+            code="79232",
+            type="COMD",
+            started_at=starting_date,
+            ended_at__isnull=True,
+        )
+        assert old_coma_ronde.new_zones.count() == 2
+        assert ronde_new_town in old_coma_ronde.new_zones.all()
+        assert new_comd_ronde in old_coma_ronde.new_zones.all()
+
+    def test_71_comd_restablishment(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        capsys: pytest.LogCaptureFixture,
+        departements: None,
+    ):
+        # "71","2020-04-24","COMD","8490","0","VOUZIERS","Vouziers","Vouziers","COMD","8490","0","VOUZIERS","Vouziers","Vouziers"
+        self._call_command()
+
+        ending_date = dt.datetime(2020, 4, 23, 23, 59, 59, 999999, tzinfo=dt.UTC)
+        starting_date = dt.datetime(2020, 4, 24, 0, 0, 0, 0, tzinfo=dt.UTC)
+        # parent_parent_town_vouziers = geo_models.Zone.objects.get(
+        #     code="08490",
+        #     type="COM",
+        #     started_at=dt.datetime(2016, 6, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+        #     ended_at=ending_date,
+        # )
+        parent_town_vouziers = geo_models.Zone.objects.get(
+            code="08490",
+            type="COM",
+            ended_at__isnull=True,
+        )  # ok
+        old_coma_blaise = geo_models.Zone.objects.get(
+            code="08068",
+            type="COMA",
+            started_at=dt.datetime(1973, 1, 1, 0, 0, 0, 0, tzinfo=dt.UTC),
+            ended_at=ending_date,
+        )  # ok
+        new_comd_blaise = geo_models.Zone.objects.get(
+            code="08068",
+            type="COMD",
+            started_at=starting_date,
+            ended_at__isnull=True,
+        )  # ok
+        comd_vouziers = geo_models.Zone.objects.get(
+            code="08490",
+            type="COMD",
+            ended_at__isnull=True,
+        )  # ok
+        assert new_comd_blaise.new_zones.count() == 1
+        assert new_comd_blaise.new_zones.first() == parent_town_vouziers
+        assert new_comd_blaise.old_zones.count() == 1
+        assert new_comd_blaise.old_zones.first() == old_coma_blaise
+        assert (
+            old_coma_blaise.ending_reason == geo_enums.ZoneEndingReason.COMD_RESTORATION
+        )
+
+        assert parent_town_vouziers.old_zones.count() == 4
+        assert comd_vouziers in parent_town_vouziers.old_zones.all()
+        assert new_comd_blaise in parent_town_vouziers.old_zones.all()
+        assert old_coma_blaise in parent_town_vouziers.old_zones.all()
 
     def test_departement_from_code_insee(
         self,

@@ -104,81 +104,98 @@ class Command(BaseCommand):
         logger.info(f"{df_coma=} | {stored_coma=}")
         logger.info(f"{df_arm=} | {stored_arm=}")
 
-        df = df.set_index(["town_type", "departement_code"]).sort_index()
-        for (town_type, departement_code), group in df.groupby(
-            level=["town_type", "departement_code"]
-        ):
-            departement = core_models.Departement.objects.get(
-                code_insee=departement_code
-            )
-            match town_type:
-                case "COM":
-                    # TODO: bulk create because it will not pass on prod.
-                    if not without_towns:
-                        for _, row in group.iterrows():
-                            if wet_run:
-                                with transaction.atomic():
-                                    geo_models.Zone.objects.get_or_create(
-                                        type=town_type,
-                                        code=row.town_code,
-                                        ended_at__isnull=True,
-                                        defaults={
-                                            "started_at": geo_models.Zone.DEFAULT_STARTED_AT,
-                                            "departement": departement,
-                                            "name": row.name_with_accents,
-                                            "name_with_article": row.name_with_article,
-                                            "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[
-                                                row.name_type
-                                            ],
-                                        },
-                                    )
-                            else:
-                                continue
+        towns_group = df[df["town_type"] == "COM"]
+        other_towns_group = df[df["town_type"] != "COM"]
 
-                case "COMA" | "COMD" | "ARM":
-                    if not towns_only:
-                        for _, row in group.iterrows():
-                            parent = geo_models.Zone.objects.filter(
-                                code=row.parent_commune_code,
+        if not without_towns:
+            towns_group = towns_group.set_index("departement_code").sort_index()
+        if not towns_only:
+            other_towns_group = towns_group.set_index("departement_code").sort_index()
+
+        if not without_towns:
+            for (departement_code,), group in towns_group.groupby(
+                level=["departement_code"]
+            ):
+                departement = core_models.Departement.objects.get(
+                    code_insee=departement_code
+                )
+                for _, row in group.iterrows():
+                    if wet_run:
+                        with transaction.atomic():
+                            # I think the get or create is missing something
+                            # because there is more active towns than rows
+                            # when the script is over.
+                            geo_models.Zone.objects.get_or_create(
                                 type="COM",
+                                code=row.town_code,
                                 ended_at__isnull=True,
+                                defaults={
+                                    "started_at": geo_models.Zone.DEFAULT_STARTED_AT,
+                                    "departement": departement,
+                                    "name": row.name_with_accents,
+                                    "name_with_article": row.name_with_article,
+                                    "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[
+                                        row.name_type
+                                    ],
+                                },
                             )
-                            if not parent.exists():
-                                logger.info(
-                                    f"Parent not found. {row.parent_commune_code=}"
-                                )
-                            parent = parent.get()
-                            if not wet_run:
-                                new_town = geo_models.Zone.objects.filter(
-                                    type=town_type,
-                                    code=row.town_code,
-                                    ended_at__isnull=True,
-                                )
-                                if not new_town.exists():
-                                    logger.info(
-                                        f"New town should be created: {row.town_code=} {town_type=}"
-                                    )
-                            if wet_run:
-                                with transaction.atomic():
-                                    zone, created = (
-                                        geo_models.Zone.objects.get_or_create(
-                                            type=town_type,
-                                            code=row.town_code,
-                                            ended_at__isnull=True,
-                                            defaults={
-                                                "started_at": geo_models.Zone.DEFAULT_STARTED_AT,
-                                                "departement": parent.departement,
-                                                "name": row.name_with_accents,
-                                                "name_with_article": row.name_with_article,
-                                                "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[
-                                                    row.name_type
-                                                ],
-                                            },
-                                        )
-                                    )
-                                    parent.old_zones.add(zone)
-                            else:
-                                continue
-                case _:
-                    raise NotImplementedError
-                # Name has changed
+
+        if not towns_only:
+            for (departement_code), group in other_towns_group.groupby(
+                level=["departement_code"]
+            ):
+                departement = core_models.Departement.objects.get(
+                    code_insee=departement_code
+                )
+                for _, row in group.iterrows():
+                    parent = geo_models.Zone.objects.filter(
+                        code=row.parent_commune_code,
+                        type="COM",
+                        ended_at__isnull=True,
+                    )
+                    if not parent.exists():
+                        logger.info(f"Parent not found. {row.parent_commune_code=}")
+                    parent = parent.get()
+                    if not wet_run:
+                        new_town = geo_models.Zone.objects.filter(
+                            type=town_type,
+                            code=row.town_code,
+                            ended_at__isnull=True,
+                        )
+                        if not new_town.exists():
+                            logger.info(
+                                f"New town should be created: {row.town_code=} {town_type=}"
+                            )
+                    if wet_run:
+                        with transaction.atomic():
+                            zone, created = geo_models.Zone.objects.get_or_create(
+                                type=town_type,
+                                code=row.town_code,
+                                ended_at__isnull=True,
+                                defaults={
+                                    "started_at": geo_models.Zone.DEFAULT_STARTED_AT,
+                                    "departement": parent.departement,
+                                    "name": row.name_with_accents,
+                                    "name_with_article": row.name_with_article,
+                                    "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[
+                                        row.name_type
+                                    ],
+                                },
+                            )
+                            parent.old_zones.add(zone)
+                    else:
+                        continue
+
+        active_towns = geo_models.Zone.objects.filter(
+            type="COM", ended_at__isnull=True
+        ).count()
+        active_deleguated_towns = geo_models.Zone.objects.filter(
+            type__in=["COMA", "COMD"], ended_at__isnull=True
+        ).count()
+        active_arrondissements = geo_models.Zone.objects.filter(
+            type="ARM", ended_at__isnull=True
+        ).count()
+        logger.info("Import ended.")
+        logger.info(f"Active towns: {active_towns}")
+        logger.info(f"Active deleguated towns: {active_deleguated_towns}")
+        logger.info(f"Active arrondissements: {active_arrondissements}")

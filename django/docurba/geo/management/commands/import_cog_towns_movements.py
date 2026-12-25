@@ -262,7 +262,7 @@ class Command(BaseCommand):
         # Ensure NaN are converted to None.
 
         # Ascending order by default.
-        df = df.sort_values(by="date")
+        df = df.sort_values(by="date", ascending=True)
         # Store the original row number. +2 because there is a header.
         df["original_row_nb"] = df.index + 2
 
@@ -337,39 +337,59 @@ class Command(BaseCommand):
                                 else:
                                     town.old_zones.add(new_zone)
 
-                # Restoration
+                # Restoration from COMA or COMD.
                 case 21:
-                    # From COMA or COMD.
                     # Treat COMA first so we can ignore rows corresponding to new towns.
+                    ending_date = end_of_day(date - dt.timedelta(days=1), tz=dt.UTC)
                     group_21 = group.sort_values(by="town_type_after", ascending=False)
-                    ignored_rows = []
-
-                    for _, row in group_21.iterrows():
-                        if row.original_row_nb in ignored_rows:
-                            continue
-                        if (
-                            row.town_type_before == "COMA"
-                            and row.town_type_after == "COM"
-                        ):
-                            coma, _ = get_or_create_old_and_new_zone_from_row(
-                                date=date,
-                                row=row,
-                                wet_run=wet_run,
-                                deactivate_old_zone=True,
-                                ending_reason=geo_enums.ZoneEndingReason.RESTORATION,
-                            )
-                            _ignored_rows, _, new_town = (
-                                get_or_create_new_town_from_restoration(
-                                    group=group, row=row, date=date, wet_run=wet_run
+                    old_coma_d_group = group_21[
+                        (group_21["town_type_before"] == "COMD")
+                        | (group_21["town_type_before"] == "COMA")
+                    ]
+                    old_new_town_group = group_21[
+                        (group_21["town_type_before"] == "COM")
+                        & (group_21["town_type_after"] == "COM")
+                    ]
+                    new_towns_from_coma_d = []
+                    for _, row in old_coma_d_group.iterrows():
+                        old_comd, new_com = get_or_create_old_and_new_zone_from_row(
+                            date=date,
+                            row=row,
+                            wet_run=wet_run,
+                            deactivate_old_zone=True,
+                            ending_reason=geo_enums.ZoneEndingReason.RESTORATION,
+                        )
+                        # Old new town
+                        try:
+                            old_new_town = old_comd.new_zones.exclude(
+                                pk=new_com.pk
+                            ).get(
+                                models.Q(type="COM")
+                                & (
+                                    models.Q(ended_at__isnull=True)
+                                    | models.Q(ended_at__gte=ending_date)
                                 )
                             )
-                            coma.old_zones.add(new_town)
-                            ignored_rows.extend(
-                                [
-                                    ignored_row.original_row_nb
-                                    for ignored_row in _ignored_rows
-                                ]
+                            new_com.old_zones.add(old_new_town)
+                            new_towns_from_coma_d.append(new_com)
+                        except Exception:
+                            logger.info("21: Old new town not found.")
+                            logger.info(f"{row.original_row_nb=}")
+                    for _, row in old_new_town_group.iterrows():
+                        old_com, new_com = get_or_create_old_and_new_zone_from_row(
+                            date=date,
+                            row=row,
+                            wet_run=wet_run,
+                            deactivate_old_zone=True,
+                            ending_reason=geo_enums.ZoneEndingReason.RESTORATION,
+                        )
+                        if new_com not in new_towns_from_coma_d:
+                            delegueted_towns = (
+                                old_com.old_zones.exclude(type="COM")
+                                .filter(ended_at__isnull=True)
+                                .all()
                             )
+                            new_com.old_zones.add(*delegueted_towns)
                 # Removal
                 case 30:
                     for _, row in group.iterrows():
@@ -449,81 +469,196 @@ class Command(BaseCommand):
                             old_zone.new_zones.add(new_zone)
                 # Delegation merger
                 case 32:
-                    ignored_rows = []
-                    for _, row in group.iterrows():
-                        if row.original_row_nb in ignored_rows:
-                            continue
-
-                        _, new_comd = get_or_create_old_and_new_zone_from_row(
+                    # Start by towns giving their name and INSEE code to the new town so that we can link COMD to them later.
+                    com_comd_group = group.sort_values(
+                        by="town_type_after", ascending=True
+                    )
+                    conditions = (
+                        (
+                            com_comd_group["town_code_before"]
+                            == com_comd_group["town_code_after"]
+                        )
+                        & (com_comd_group["town_type_before"] == "COM")
+                        & (com_comd_group["town_type_after"] == "COM")
+                    )
+                    new_towns_comd_groups = com_comd_group[conditions]
+                    comd_groups = com_comd_group[~conditions]
+                    old_towns = []
+                    new_towns = []
+                    for _, row in new_towns_comd_groups.iterrows():
+                        old, new = get_or_create_old_and_new_zone_from_row(
                             date=date,
                             row=row,
                             wet_run=wet_run,
                             deactivate_old_zone=True,
                             ending_reason=geo_enums.ZoneEndingReason.DELEGATION_MERGER,
                         )
-                        new_zone, new_town_row = get_or_create_new_town_from_merger(
-                            group=group, row=row, date=date, wet_run=wet_run
+                        old_towns.append(old)
+                        new_towns.append(new)
+                        ending_date = end_of_day(date - dt.timedelta(days=1), tz=dt.UTC)
+                        # Transfer deleguated towns.
+                        deleguated_towns = old.old_zones.exclude(type="COM").filter(
+                            models.Q(ended_at__isnull=True)
+                            | models.Q(ended_at__gte=ending_date)
                         )
-                        new_zone.old_zones.add(new_comd)
-                        ignored_rows.append(new_town_row.original_row_nb)
+                        new.old_zones.add(*deleguated_towns)
+
+                    for _, row in comd_groups.iterrows():
+                        if row.town_type_after == "COMD":
+                            new_town_rows = comd_groups[
+                                (
+                                    comd_groups["town_code_before"]
+                                    == row.town_code_before
+                                )
+                                & (comd_groups["town_type_before"] == "COM")
+                                & (comd_groups["town_type_after"] == "COM")
+                            ]
+                            if len(new_town_rows) == 1:
+                                # This is not the town that gave its insee code.
+                                _, comd = get_or_create_old_and_new_zone_from_row(
+                                    date=date,
+                                    row=row,
+                                    wet_run=wet_run,
+                                    deactivate_old_zone=True,
+                                    ending_reason=geo_enums.ZoneEndingReason.DELEGATION_MERGER,
+                                )
+                                new_town_code = new_town_rows.iloc[0].town_code_after
+                                ending_date = end_of_day(
+                                    date - dt.timedelta(days=1), tz=dt.UTC
+                                )
+                                new_town = geo_models.Zone.objects.get(
+                                    models.Q(code=new_town_code)
+                                    & models.Q(type="COM")
+                                    & (
+                                        models.Q(ended_at__isnull=True)
+                                        | models.Q(ended_at__gte=ending_date)
+                                    )
+                                    & models.Q(started_at=date)
+                                )
+                            elif row.town_code_before in [
+                                town.code for town in new_towns
+                            ]:
+                                # This is the town that gave its insee code.
+                                comd, _ = get_or_create_zone(
+                                    zone_type=row.town_type_after,
+                                    code=row.town_code_after,
+                                    started_at=date,
+                                    name=row.name_after,
+                                    name_with_article=row.name_with_article_after,
+                                    name_type=row.name_type_after,
+                                    wet_run=wet_run,
+                                )
+                                new_town = next(
+                                    town
+                                    for town in new_towns
+                                    if town.code == row.town_code_before
+                                )
+                                original_town = next(
+                                    town
+                                    for town in old_towns
+                                    if town.code == row.town_code_before
+                                )
+                                comd.old_zones.add(original_town)
+                            new_town.old_zones.add(comd)
+
                 # Fusion-association
                 case 33:
-                    # Treat COMA first so we can ignore rows corresponding to new towns.
-                    coma_group = group.sort_values(
-                        by="town_type_after", ascending=False
+                    # Start by towns giving their name and INSEE code to the new town so that we can link COMA to them later.
+                    com_coma_group = group.sort_values(
+                        by="town_type_after", ascending=True
                     )
-                    ignored_rows = []
-                    for _, row in coma_group.iterrows():
-                        # row.name is the row's index.
-                        matches_simple_condition = any(
-                            [
-                                (
-                                    row.town_code_before == row.town_code_after
-                                    and row.town_type_before == row.town_type_after
-                                ),
-                                (
-                                    (
-                                        row.town_code_before != row.town_code_after
-                                        and row.town_type_before == row.town_type_after
-                                    )
-                                    and row.original_row_nb not in ignored_rows
-                                ),
-                            ],
+                    conditions = (
+                        (
+                            com_coma_group["town_code_before"]
+                            == com_coma_group["town_code_after"]
                         )
-                        if matches_simple_condition:
-                            get_or_create_old_and_new_zone_from_row(
+                        & (com_coma_group["town_type_before"] == "COM")
+                        & (com_coma_group["town_type_after"] == "COM")
+                    )
+                    new_towns_groups = com_coma_group[conditions]
+                    coma_groups = com_coma_group[~conditions]
+                    for _, row in new_towns_groups.iterrows():
+                        get_or_create_old_and_new_zone_from_row(
+                            date=date,
+                            row=row,
+                            wet_run=wet_run,
+                            deactivate_old_zone=True,
+                            ending_reason=geo_enums.ZoneEndingReason.ASSOCIATION_MERGER,
+                        )
+
+                    for _, row in coma_groups.iterrows():
+                        if row.town_type_after == "COMA":
+                            _, coma = get_or_create_old_and_new_zone_from_row(
                                 date=date,
                                 row=row,
                                 wet_run=wet_run,
                                 deactivate_old_zone=True,
                                 ending_reason=geo_enums.ZoneEndingReason.ASSOCIATION_MERGER,
                             )
-                        elif (
-                            row.town_type_before == "COM"
-                            and row.town_type_after == "COMA"
-                        ):
-                            # TODO: treat COMA separately.
-                            # COM to COMA
-                            _, new_coma = get_or_create_old_and_new_zone_from_row(
-                                date=date,
-                                row=row,
-                                wet_run=wet_run,
-                                deactivate_old_zone=True,
-                                ending_reason=geo_enums.ZoneEndingReason.ASSOCIATION_MERGER,
+                            new_town_rows = coma_groups[
+                                (
+                                    coma_groups["town_code_before"]
+                                    == row.town_code_before
+                                )
+                                & (coma_groups["town_type_before"] == "COM")
+                                & (coma_groups["town_type_after"] == "COM")
+                            ]
+                            assert len(new_town_rows) == 1
+                            new_town_row = new_town_rows.iloc[0]
+                            new_town = geo_models.Zone.objects.filter(
+                                code=new_town_row.town_code_after,
+                                type="COM",
+                                ended_at__isnull=True,
+                                started_at=date,
                             )
-                            # Find the new commune
-                            new_zone, new_town_row = get_or_create_new_town_from_merger(
-                                group, row=row, date=date, wet_run=wet_run
-                            )
-                            new_zone.old_zones.add(new_coma)
-                            ignored_rows.append(new_town_row.original_row_nb)
-                        elif row.original_row_nb not in ignored_rows:
-                            raise NotImplementedError(
-                                f"33 error. Line {row.original_row_nb}"
-                            )
+                            if not new_town.exists():
+                                logger.info(
+                                    f"New town not found. {row.original_row_nb=}"
+                                )
+                            else:
+                                new_town = new_town.get()
+                                new_town.old_zones.add(coma)
+
                 # From COMA to simple merger
                 case 34:
-                    for _, row in group.iterrows():
+                    # Start by COM to create the new town and link them to COMA or COMD after.
+                    group_34 = group.sort_values(by="town_type_after", ascending=True)
+                    coma_group = group_34[group_34["town_type_before"] == "COMA"]
+                    com_group = group_34[group_34["town_type_before"] != "COMA"]
+                    for _, row in com_group.iterrows():
+                        old_zone, _ = get_or_create_old_zone(
+                            date=date,
+                            zone_type=row.town_type_before,
+                            code=row.town_code_before,
+                            name=row.name_before,
+                            name_with_article=row.name_with_article_before,
+                            name_type=row.name_type_before,
+                            deactivate_zone=True,
+                            ending_reason=geo_enums.ZoneEndingReason.FROM_COMA_TO_SIMPLE_MERGER,
+                            wet_run=wet_run,
+                        )
+                        if wet_run:
+                            new_zone, _ = geo_models.Zone.objects.get_or_create(
+                                type=row.town_type_after,
+                                code=row.town_code_after,
+                                started_at__lte=date,
+                                ended_at__isnull=True,
+                                defaults={
+                                    "started_at": date,
+                                    "departement": get_department_if_exists(
+                                        row.town_code_after
+                                    ),
+                                    "name": row.name_after,
+                                    "name_with_article": row.name_with_article_after,
+                                    "name_type": geo_enums.NAME_CODE_TO_NAME_TYPE_MAPPING[
+                                        row.name_type_after
+                                    ],
+                                },
+                            )
+                            old_zone.new_zones.add(new_zone)
+
+                    # TODO: refactor me. Exactly the same code as above. Only group changes.
+                    for _, row in coma_group.iterrows():
                         old_zone, _ = get_or_create_old_zone(
                             date=date,
                             zone_type=row.town_type_before,
@@ -556,9 +691,45 @@ class Command(BaseCommand):
                             old_zone.new_zones.add(new_zone)
                 # COMD removal
                 case 35:
-                    # Don't treat it for the moment.
-                    # I don't know what it does.
-                    continue
+                    for _, row in group.iterrows():
+                        # In this precise case, a COMD can be closed the same day as it was created by a 32 code. See DELUGE.
+                        # We can't use the get_or_create_old_zone as it filters by started__lt=date (and not lte)!
+                        ending_dt = (
+                            end_of_day(date - dt.timedelta(days=1), tz=dt.UTC)
+                            if date
+                            else None
+                        )
+                        old_zone_qs = geo_models.Zone.objects.filter(
+                            models.Q(type=row.town_type_before)
+                            & models.Q(code=row.town_code_before)
+                            & models.Q(started_at__lte=date)
+                            & (
+                                models.Q(ended_at__isnull=True)
+                                | models.Q(ended_at=ending_dt)
+                            ),
+                        )
+                        if not old_zone_qs.exists():
+                            # Don't create the old zone twice (started_at).
+                            zone, _ = get_or_create_zone(
+                                zone_type=row.town_type_before,
+                                code=row.town_code_before,
+                                started_at=geo_models.Zone.DEFAULT_STARTED_AT,
+                                name=row.name_before,
+                                name_with_article=row.name_with_article_before,
+                                name_type=row.name_type_before,
+                                wet_run=wet_run,
+                            )
+                        else:
+                            try:
+                                zone = old_zone_qs.get()
+                            except Exception:
+                                logger.info("35: many old zones")
+                                logger.info(f"{row.original_row_nb=}")
+                                continue
+                        if wet_run:
+                            zone.ended_at = ending_dt
+                            zone.ending_reason = geo_enums.ZoneEndingReason.COMD_REMOVAL
+                            zone.save()
                 case 41:
                     for _, row in group.iterrows():
                         get_or_create_old_and_new_zone_from_row(
@@ -577,5 +748,79 @@ class Command(BaseCommand):
                             deactivate_old_zone=True,
                             ending_reason=geo_enums.ZoneEndingReason.COUNTY_TOWN_UPDATE,
                         )
+                case 70:
+                    # One line per change.
+                    for _, row in group.iterrows():
+                        old_coma, new_comd = get_or_create_old_and_new_zone_from_row(
+                            date=date,
+                            row=row,
+                            wet_run=wet_run,
+                            deactivate_old_zone=True,
+                            ending_reason=geo_enums.ZoneEndingReason.FROM_COMA_TO_COMD,
+                        )
+                        if wet_run:
+                            parent_town = old_coma.new_zones.filter(
+                                models.Q(type="COM")
+                                & (
+                                    models.Q(ended_at__gte=date)
+                                    | models.Q(ended_at__isnull=True)
+                                )
+                            )
+                            assert parent_town.count() == 1
+                            parent_town.get().old_zones.add(new_comd)
+                case 71:
+                    # One line per change.
+                    ending_dt = (
+                        end_of_day(date - dt.timedelta(days=1), tz=dt.UTC)
+                        if date
+                        else None
+                    )
+                    for _, row in group.iterrows():
+                        if (
+                            row.town_type_before == row.town_type_after
+                            and row.town_code_before == row.town_code_after
+                        ):
+                            # Don't close and recreate unchanged deleguated towns.
+                            continue
+                        old_coma_comd = geo_models.Zone.objects.exclude(
+                            type__in=["COM", row.town_type_after]
+                        ).get(
+                            models.Q(code=row.town_code_after)
+                            & (
+                                models.Q(ended_at__isnull=True)
+                                | models.Q(ended_at=ending_dt)
+                            ),
+                        )
+                        old_coma_comd.ended_at = ending_dt
+                        old_coma_comd.ending_reason = (
+                            geo_enums.ZoneEndingReason.COMD_RESTORATION
+                        )
+                        old_coma_comd.save()
+                        parent_town = None
+                        try:
+                            parent_town = old_coma_comd.new_zones.get(
+                                models.Q(type="COM")
+                                & (
+                                    models.Q(ended_at__isnull=True)
+                                    | models.Q(ended_at__gte=ending_dt)
+                                )
+                            )
+                        except Exception:
+                            logger.info("71: parent town not found.")
+                            logger.info(row.original_row_nb)
+
+                        new_coma, _ = get_or_create_zone(
+                            zone_type=row.town_type_after,
+                            code=row.town_code_after,
+                            name=row.name_after,
+                            name_with_article=row.name_with_article_after,
+                            name_type=row.name_type_after,
+                            started_at=date,
+                            wet_run=wet_run,
+                        )
+                        new_coma.old_zones.add(old_coma_comd)
+                        if parent_town:
+                            new_coma.new_zones.add(parent_town)
+
                 case _:
                     continue
