@@ -7,6 +7,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -30,6 +31,7 @@
         dict({
           'code': '30001',
           'departementCode': '30',
+          'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Aigaliers',
           'is_opposable': 'False',
@@ -53,6 +55,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30002',
         'departementCode': '30',
+        'id': 'fb48c069-3333-4ed2-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Aigremont',
         'regionCode': '76',
@@ -76,6 +79,7 @@
         dict({
           'code': '30002',
           'departementCode': '30',
+          'id': 'fb48c069-3333-4ed2-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Aigremont',
           'is_opposable': 'False',
@@ -99,6 +103,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -122,6 +127,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -153,6 +159,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -176,6 +183,7 @@
         dict({
           'code': '30001',
           'departementCode': '30',
+          'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Aigaliers',
           'is_opposable': 'False',
@@ -203,6 +211,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -226,6 +235,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -253,6 +263,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '30001',
         'departementCode': '30',
+        'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Aigaliers',
         'regionCode': '76',
@@ -276,6 +287,7 @@
         dict({
           'code': '30001',
           'departementCode': '30',
+          'id': 'fb48c069-1111-4ed2-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Aigaliers',
           'is_opposable': 'False',
@@ -299,6 +311,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -322,6 +335,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -349,6 +363,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -372,6 +387,7 @@
         dict({
           'code': '30034',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-1111-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Bellegarde',
           'is_opposable': 'False',
@@ -395,6 +411,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -418,6 +435,7 @@
         dict({
           'code': '30117',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-2222-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Fourques',
           'is_opposable': 'False',
@@ -441,6 +459,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -464,6 +483,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -495,6 +515,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -518,6 +539,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -545,6 +567,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -568,6 +591,7 @@
         dict({
           'code': '30034',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-1111-9db3-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Bellegarde',
           'is_opposable': 'False',
@@ -591,6 +615,7 @@
       'collectivite_porteuse': dict({
         'codeInsee': '',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
         'regionCode': '76',
@@ -614,6 +639,7 @@
         dict({
           'code': '30032',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': 'Beaucaire',
           'is_opposable': 'False',
@@ -655,6 +681,7 @@
         'collectivite_porteuse': dict({
           'codeInsee': '',
           'departementCode': '30',
+          'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
           'intercommunaliteCode': '',
           'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
           'regionCode': '76',
@@ -678,6 +705,7 @@
           dict({
             'code': '30032',
             'departementCode': '30',
+            'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
             'intercommunaliteCode': '',
             'intitule': 'Beaucaire',
             'is_opposable': 'False',
@@ -687,6 +715,7 @@
           dict({
             'code': '30034',
             'departementCode': '30',
+            'id': 'fb48c069-33c6-1111-9db3-054e99ea7981',
             'intercommunaliteCode': '',
             'intitule': 'Bellegarde',
             'is_opposable': 'False',
@@ -696,6 +725,7 @@
           dict({
             'code': '30117',
             'departementCode': '30',
+            'id': 'fb48c069-33c6-2222-9db3-054e99ea7981',
             'intercommunaliteCode': '',
             'intitule': 'Fourques',
             'is_opposable': 'False',
@@ -705,6 +735,7 @@
           dict({
             'code': '30135',
             'departementCode': '30',
+            'id': 'fb48c069-33c6-3333-9db3-054e99ea7981',
             'intercommunaliteCode': '',
             'intitule': 'Jonquières-Saint-Vincent',
             'is_opposable': 'False',
@@ -714,6 +745,7 @@
           dict({
             'code': '30336',
             'departementCode': '30',
+            'id': 'fb48c069-33c6-4444-9db3-054e99ea7981',
             'intercommunaliteCode': '',
             'intitule': 'Vallabrègues',
             'is_opposable': 'False',
@@ -741,6 +773,7 @@
     'collectivite_porteuse': dict({
       'codeInsee': '',
       'departementCode': '30',
+      'id': 'fb48c069-33c6-4ed2-0000-054e99ea7981',
       'intercommunaliteCode': '',
       'intitule': "Syndicat mixte d'équipement de la commune de Beaucaire",
       'regionCode': '76',
@@ -764,6 +797,7 @@
       dict({
         'code': '30032',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4ed2-9999-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Beaucaire',
         'is_opposable': 'False',
@@ -773,6 +807,7 @@
       dict({
         'code': '30034',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-1111-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Bellegarde',
         'is_opposable': 'False',
@@ -782,6 +817,7 @@
       dict({
         'code': '30117',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-2222-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Fourques',
         'is_opposable': 'False',
@@ -791,6 +827,7 @@
       dict({
         'code': '30135',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-3333-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Jonquières-Saint-Vincent',
         'is_opposable': 'False',
@@ -800,6 +837,7 @@
       dict({
         'code': '30336',
         'departementCode': '30',
+        'id': 'fb48c069-33c6-4444-9db3-054e99ea7981',
         'intercommunaliteCode': '',
         'intitule': 'Vallabrègues',
         'is_opposable': 'False',

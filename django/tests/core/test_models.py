@@ -433,24 +433,6 @@ class TestProcedure:
             base_doc_type=core_enums.BaseDocumentType.SD
         ).is_schema
 
-    def test_liable_a_collectivite_porteuse_inexistante(self) -> None:
-        """Tant que l'on ne gère pas bien les communes des anciens COG."""
-        ProcedureFactory(collectivite_porteuse_id=12)
-
-        assert core_models.Procedure.objects.count() == 1
-
-    def test_liable_a_commune_inexistante(self) -> None:
-        """Tant que l'on ne gère pas bien les communes des anciens COG."""
-        procedure = ProcedureFactory()
-        procedure.perimetre.through.objects.create(
-            collectivite_code=12,
-            collectivite_type="COM",
-            commune_id="12_COM",
-            procedure=procedure,
-        )
-
-        assert procedure.perimetre.through.objects.count() == 1
-
     @pytest.mark.parametrize(
         "procedure_type",
         [core_enums.ProcedureType.ABROGATION, core_enums.ProcedureType.ELABORATION],
@@ -3207,7 +3189,8 @@ class TestCommune:
         commune = CommuneFactory(code_insee="13001")
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            collectivite_porteuse_id="12345",
+            collectivite_porteuse=None,
+            old_collectivite_porteuse_code="12345",
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
@@ -3227,7 +3210,8 @@ class TestCommune:
         # If an ongoing procedure exist, it should come first.
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            collectivite_porteuse_id="54321",
+            collectivite_porteuse=None,
+            old_collectivite_porteuse_code="54321",
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
@@ -3241,7 +3225,8 @@ class TestCommune:
         commune = CommuneFactory(code_insee="13001")
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            collectivite_porteuse_id="123456789",
+            collectivite_porteuse=None,
+            old_collectivite_porteuse_code="123456789",
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
@@ -3261,7 +3246,8 @@ class TestCommune:
         # If an ongoing procedure exist, it should come first.
         procedure = ProcedureFactory(
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            collectivite_porteuse_id="987654321",
+            collectivite_porteuse=None,
+            old_collectivite_porteuse_code="987654321",
             with_perimetre=True,
             with_perimetre__list=[commune],
         )
