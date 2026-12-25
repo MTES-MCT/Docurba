@@ -1,0 +1,87 @@
+"MOD","DATE_EFF","TYPECOM_AV","COM_AV","TNCC_AV","NCC_AV","NCCENR_AV","LIBELLE_AV","TYPECOM_AP","COM_AP","TNCC_AP","NCC_AP","NCCENR_AP","LIBELLE_AP"
+"20","1946-03-21","","","","","","","COM","97423","4","TROIS BASSINS","Trois-Bassins","Les Trois-Bassins"
+"20","1945-09-17","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat"
+"20","1945-09-17","COM","15196","0","SAINT MAMET LA SALVETAT","Saint-Mamet-la-Salvetat","Saint-Mamet-la-Salvetat","COM","15268","2","ROUGET","Rouget","Le Rouget"
+"10","1945-03-01","COM","63109","2","RUBULE SUR MORGE","Rubule-sur-Morge","Le Rubule-sur-Morge","COM","63109","2","ROBULUS","Robulus-sur-Morgus","Le Rubulus-sur-Morgus"
+"10","1945-02-01","COM","63109","2","RUBULE","Rubule","Le Rubule","COM","63109","2","RUBULE SUR MORGE","Rubule-sur-Morge","Le Rubule-sur-Morge"
+"10","1945-01-01","COM","63108","2","CHEIX","Cheix","Le Cheix","COM","63108","2","CHEIX SUR MORGE","Cheix-sur-Morge","Le Cheix-sur-Morge"
+"10","1945-01-01","COM","63107","2","ASPRET","Aspret","Aspret","COM","63107","2","ASPRET-SARRAT","Aspret-Sarrat","Aspret-Sarrat"
+
+"21","2024-01-01","COMD","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COM","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains"
+"21","2024-01-01","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican","COM","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains",	"Beaumont-les-Nonains"
+"21","2024-01-01","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican","COM","60694","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+
+"21","1992-01-01","COMA","79235","0","SAINT AMAND SUR SEVRE", "Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+"21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79079","0","MAULEON","Mauléon","Mauléon"
+"21","1992-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+
+"33","1973-01-01","COM","79079","0","MAULEON","Mauléon","Mauléon","COM","79079","0","MAULEON","Mauléon","Mauléon"
+"33","1973-01-01","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COM","79079","0","MAULEON","Mauléon","Mauléon"
+"33","1973-01-01","COM","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre","COMA","79235","0","SAINT AMAND SUR SEVRE","Saint-Amand-sur-Sèvre","Saint-Amand-sur-Sèvre"
+
+"32","2019-01-01","COM","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COMD","60054","0","BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains"
+"32","2019-01-01","COM","60054","0",BEAUMONT LES NONAINS","Beaumont-les-Nonains","Beaumont-les-Nonains","COM","60054","4",HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+"32","2019-01-01","COM","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier","COM","60054","4","HAUTS TALICAN","Hauts-Talican","Les Hauts-Talican"
+"32","2019-01-01","COM","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier","COMD","60455","3","NEUVILLE GARNIER","Neuville-Garnier","La Neuville-Garnier"
+
+"20","1946-10-18","COM","13055","0","MARSEILLE","Marseille","Marseille","ARM","13201","0","MARSEILLE 1ER ARRONDISSEMENT","Marseille 1er Arrondissement","Marseille 1er Arrondissement"
+"20","1946-10-18","COM","13055","0","MARSEILLE","Marseille","Marseille","ARM","13202","0","MARSEILLE 2E ARRONDISSEMENT","Marseille 2e Arrondissement","Marseille 2e Arrondissement"
+
+"20","1959-02-08","ARM","69387","0","LYON 7E ARRONDISSEMENT","Lyon 7e Arrondissement","Lyon 7e Arrondissement","ARM","69387","0","LYON 7E ARRONDISSEMENT","Lyon 7e Arrondissement","Lyon 7e Arrondissement"
+"20","1959-02-08","ARM","69387","0","LYON 7E ARRONDISSEMENT","Lyon 7e Arrondissement","Lyon 7e Arrondissement","ARM","69388","0","LYON 8E ARRONDISSEMENT","Lyon 8e Arrondissement","Lyon 8e Arrondissement"
+"20","1946-10-18","COM","69000","0","LYON","Lyon","Lyon","ARM","69387","0","LYON 7e ARRONDISSEMENT","Lyon 7e Arrondissement","Lyon 7e Arrondissement"
+
+"30","2007-02-23","COM","97123","0","SAINT BARTHELEMY","Saint-Barthélemy","Saint-Barthélemy","","","","","",""
+"30","1951-07-09","COM","60587","0","SAINT MARTIN LONGUEAU","Saint-Martin-Longueau","Saint-Martin-Longueau","COM","60587","0","SAINT MARTIN LONGUEAU","Saint-Martin-Longueau","Saint-Martin-Longueau"
+"30","1951-07-09","COM","60606","0","SARRON","Sarron","Sarron","COM","60587","0",SAINT MARTIN LONGUEAU","Saint-Martin-Longueau","Saint-Martin-Longueau"
+
+"31","1972-12-01","COM","15113","0","MANDAILLES","Mandailles","Mandailles","COM","15113","0",""MANDAILLES SAINT JULIEN","Mandailles-Saint-Julien","Mandailles-Saint-Julien"
+"31","1972-12-01","COM","15193","0","SAINT JULIEN DE JORDANNE","Saint-Julien-de-Jordanne","Saint-Julien-de-Jordanne","COM","15113","0","MANDAILLES SAINT JULIEN","Mandailles-Saint-Julien","Mandailles-Saint-Julien"
+
+"31","1973-01-01","COM","79264","0","SAINT LEGER LES MELLE","Saint-Léger-lès-Melle","Saint-Léger-lès-Melle","COM","79264","0","SAINT LEGER DE LA MARTINIERE","Saint-Léger-de-la-Martinière","Saint-Léger-de-la-Martinière"
+
+"34","2009-01-01","COMA","60202","0","DRESLINCOURT","Dreslincourt","Dreslincourt","COM","60537","0","RIBECOURT DRESLINCOURT","Ribécourt-Dreslincourt","Ribécourt-Dreslincourt"
+"34","2009-01-01","COM","60537","0","RIBECOURT DRESLINCOURT","Ribécourt-Dreslincourt","Ribécourt-Dreslincourt","COM","60537","0","RIBECOURT DRESLINCOURT","Ribécourt-Dreslincourt","Ribécourt-Dreslincourt"
+
+"33","1973-01-01","COM","60202","0","DRESLINCOURT","Dreslincourt","Dreslincourt","COMA","60202","0","DRESLINCOURT","Dreslincourt","Dreslincourt"
+"33","1973-01-01","COM","60537","0","RIBECOURT","Ribécourt","Ribécourt","COM","60537","0","RIBECOURT DRESLINCOURT","Ribécourt-Dreslincourt","Ribécourt-Dreslincourt"
+"33","1973-01-01","COM","60202","0","DRESLINCOURT","Dreslincourt","Dreslincourt","COM","60537","0","RIBECOURT DRESLINCOURT","Ribécourt-Dreslincourt","Ribécourt-Dreslincourt"
+
+"35","2017-01-01","COMD","60196","2","DELUGE","Déluge","Le Déluge","COM","60196","3","DRENNE","Drenne","La Drenne"
+"32","2017-01-01","COM","60196","2","DELUGE","Déluge","Le Déluge","COM","60196","3","DRENNE","Drenne","La Drenne"
+"32","2017-01-01","COM","60196","2","DELUGE","Déluge","Le Déluge","COMD","60196","2","DELUGE","Déluge","Le Déluge"
+"32","2017-01-01","COM","60453","3","NEUVILLE D AUMONT","Neuville-d'Aumont","La Neuville-d'Aumont","COM","60196","3","DRENNE","Drenne","La Drenne"
+"32","2017-01-01","COM","60453","3","NEUVILLE D AUMONT","Neuville-d'Aumont","La Neuville-d'Aumont","COMD","60453","3","NEUVILLE D AUMONT","Neuville-d'Aumont","La Neuville-d'Aumont"
+"32","2017-01-01","COM","60532","0","RESSONS L ABBAYE","Ressons-l'Abbaye","Ressons-l'Abbaye","COM","60196","3","DRENNE","Drenne","La Drenne"
+"32","2017-01-01","COM","60532","0","RESSONS L ABBAYE","Ressons-l'Abbaye","Ressons-l'Abbaye","COMD","60532","0","RESSONS L ABBAYE","Ressons-l'Abbaye","Ressons-l'Abbaye"
+
+
+
+"41","2018-01-01","COM","14513","0","PONT FARCY","Pont-Farcy","Pont-Farcy","COM","50649","0","PONT FARCY","Pont-Farcy","Pont-Farcy"
+
+"50","1990-02-01","COMA","14697","0","TOTES","Tôtes","Tôtes","COMA","14624","0","SAINT MARTIN DE FRESNAY","Saint-Martin-de-Fresnay","Saint-Martin-de-Fresnay"
+
+"41","1976-01-01","COM","20342","0","VENTISERI","Ventiseri","Ventiseri","COM","2B342","0","VENTISERI","Ventiseri","Ventiseri"
+
+"70","2013-01-01","COMA","79272","0","SAINT MARSAULT","Saint-Marsault","Saint-Marsault","COMD","79272","0","SAINT MARSAULT","Saint-Marsault","Saint-Marsault"
+
+"33","1973-01-01","COM","79272","0","SAINT MARSAULT","Saint-Marsault","Saint-Marsault","COM","79123","3","FORET SUR SEVRE","Forêt-sur-Sèvre","La Forêt-sur-Sèvre"
+"33","1973-01-01","COM","79272","0","SAINT MARSAULT","Saint-Marsault","Saint-Marsault","COMA","79272","0","SAINT MARSAULT","Saint-Marsault","Saint-Marsault"
+"33","1973-01-01","COM","79123","3","FORET SUR SEVRE","Forêt-sur-Sèvre","La Forêt-sur-Sèvre","COM","79123","3","FORET SUR SEVRE","Forêt-sur-Sèvre","La Forêt-sur-Sèvre"
+"33","1973-01-01","COM","79182","0","MONTIGNY","Montigny","Montigny","COM","79123","3","FORET SUR SEVRE","Forêt-sur-Sèvre","La Forêt-sur-Sèvre"
+"33","1973-01-01","COM","79182","0","MONTIGNY","Montigny","Montigny","COMA","79182","0","MONTIGNY","Montigny","Montigny"
+
+"70","2013-01-01","COMA","79232","3","RONDE","Ronde","La Ronde","COMD","79232","3","RONDE","Ronde","La Ronde"
+"33","1973-01-01","COM","79232","3","RONDE","Ronde","La Ronde","COM","79123","3","FORET SUR SEVRE","Forêt-sur-Sèvre","La Forêt-sur-Sèvre"
+"33","1973-01-01","COM","79232","3","RONDE","Ronde","La Ronde","COMA","79232","3","RONDE","Ronde","La Ronde"
+
+"71","2020-04-24","COMD","8490","0","VOUZIERS","Vouziers","Vouziers","COMD","8068","0","BLAISE","Blaise","Blaise"
+"71","2020-04-24","COMD","8490","0","VOUZIERS","Vouziers","Vouziers","COMD","8490","0","VOUZIERS","Vouziers","Vouziers"
+
+"32","2016-06-01","COMA","8068","0","BLAISE","Blaise","Blaise","COM","8490","0","VOUZIERS","Vouziers","Vouziers"
+"32","2016-06-01","COM","8490","0","VOUZIERS","Vouziers","Vouziers","COM","8490","0","VOUZIERS","Vouziers","Vouziers"
+"32","2016-06-01","COM","8490","0","VOUZIERS","Vouziers","Vouziers","COMD","8490","0","VOUZIERS","Vouziers","Vouziers"
+
+"33","1973-01-01","COM","8068","0","BLAISE","Blaise","Blaise","COMA","8068","0","BLAISE","Blaise","Blaise"
+"33","1973-01-01","COM","8068","0","BLAISE","Blaise","Blaise","COM","8490","0","VOUZIERS","Vouziers","Vouziers"
+"33","1973-01-01","COM","8490","0","VOUZIERS","Vouziers","Vouziers","COM","8490","0","VOUZIERS","Vouziers","Vouziers"
