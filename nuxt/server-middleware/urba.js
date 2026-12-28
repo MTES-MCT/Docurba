@@ -15,7 +15,9 @@ app.get('/exports/gpu/maillages', async (req, res) => {
   const groupementsCompetents = groupements.filter(
     groupement => groupement.competencePLU || groupement.competenceSCOT
   )
-  const collectivites = [...allCommunes, ...groupementsCompetents]
+  const include_communes = !["0", "false"].includes(req.query["include-communes"])
+
+  const collectivites = include_communes ? [...allCommunes, ...groupementsCompetents] : groupementsCompetents
 
   const mapedCommunes = collectivites.map((c) => {
     const parents = []
