@@ -452,18 +452,18 @@ class ScotsView(PublicAPIView, generics.GenericAPIView):
         scots_approuves = [
             p
             for p in procedures
-            if p.statut == ProcedureStatusChoices.APPROUVE
+            if p.dynamic_status == ProcedureStatusChoices.APPROUVE
             or (
-                p.statut == ProcedureStatusChoices.OPPOSABLE
+                p.dynamic_status == ProcedureStatusChoices.OPPOSABLE
                 and any(commune.is_opposable(p) for commune in p.perimetre.all())
             )
         ]
         scots_en_cours = [
             p
             for p in procedures
-            if p.statut == ProcedureStatusChoices.EN_COURS
+            if p.dynamic_status == ProcedureStatusChoices.EN_COURS
             or (
-                p.statut == ProcedureStatusChoices.EN_PROJET
+                p.dynamic_status == ProcedureStatusChoices.EN_PROJET
                 and (last_event := p.last_event())
                 and last_event.event_type.category
                 == EventCategory.PUBLICATION_PERIMETRE

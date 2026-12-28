@@ -13,7 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MinValueValidator
 from django.db import connection, models
 from django.db.models.constraints import UniqueConstraint
-from django.db.models.functions import Coalesce, Now
+from django.db.models.functions import Now
 from django.urls import reverse
 from django.utils import timezone
 
@@ -111,26 +111,6 @@ class ProcedureQuerySet(models.QuerySet):
             )
         )
 
-    def with_last_event_impact(self) -> Self:
-        # See Procedure.last_impactful_event
-        return self.annotate(
-            last_event_impact=Coalesce(
-                models.Subquery(
-                    Event.objects.filter(
-                        procedure=models.OuterRef("pk"),
-                    )
-                    .filter_impactful()
-                    .filter(
-                        date_evenement__lte=models.OuterRef("_date_pivot"),
-                    )
-                    .order_by("-date_evenement")
-                    .distinct("date_evenement")
-                    .values("event_type__impact")[:1]
-                ),
-                models.Value(core_enums.ProcedureStatusChoices.EN_PROJET),
-            ),
-        )
-
     def with_collectivite_porteuse_communes_adherentes_count(self) -> Self:
         # On utilise une Subquery plutôt qu'une expression directe pour permettre
         # à Django d'ignorer la Subquery quand il fait des count(*) dans l'admin,
@@ -222,6 +202,7 @@ class Procedure(models.Model):
         "dynamic_departements": "departements",
         "dynamic_current_perimetre": "current_perimetre",
         "dynamic_name": "name",
+        "dynamic_status": "status",
     }
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     test = models.BooleanField(db_default=False)
@@ -365,10 +346,10 @@ class Procedure(models.Model):
         null=True,
     )
 
-    # Denormalized information used only by Nuxt. See self.statut for the Django logic.
+    # Denormalized information of self.dynamic_status
     status = models.CharField(  # noqa: DJ001
         choices=core_enums.ProcedureStatusChoices, blank=True, null=True
-    )  # TextField in DB.
+    )
 
     INITIAL_STATUS = core_enums.ProcedureStatusChoices.EN_PROJET
 
@@ -438,24 +419,15 @@ class Procedure(models.Model):
         if not self.parente_id:
             self.is_principale = True
             # https://docs.djangoproject.com/en/6.1/ref/models/instances/#state
-            if self._state.adding:
-                if self.type != core_enums.ProcedureType.REVISION:
-                    self.numero = "1"
-                if not self.status:
-                    self.status = self.INITIAL_STATUS
-        self.clean()
+            if self._state.adding and self.type != core_enums.ProcedureType.REVISION:
+                self.numero = "1"
+
         if update_denormalized_fields:
             self.update_denormalized_fields()
         super().save(*args, **kwargs)
 
     def get_absolute_url(self) -> str:
         return utils_urls.get_absolute_url(path=f"/frise/{self.pk}")
-
-    def clean(self) -> None:
-        if self.parente_id and self.status:
-            message = 'A secondary procedure must not have a "status".'
-            raise ValidationError(message)
-        super().clean()
 
     @staticmethod
     def get_default_date_pivot() -> datetime:
@@ -615,11 +587,9 @@ class Procedure(models.Model):
         except Collectivite.DoesNotExist:
             return ""
 
-    @property
-    def statut(self) -> core_enums.ProcedureStatusChoices | None:
-        return self.compute_status()
-
     def last_event(self) -> "Event | None":
+        if self._state.adding:
+            return None
         events = (
             event
             for event in self.event_set.all()
@@ -634,6 +604,9 @@ class Procedure(models.Model):
     def last_impactful_event(self) -> "Event | None":
         # Prefetch events with filter_impactful to avoid N+1 queries
         # Example : models.Prefetch("event_set", queryset=Event.objects.filter_impactful()
+
+        if self._state.adding:
+            return None
 
         if self.parente_id:
             return None
@@ -655,6 +628,9 @@ class Procedure(models.Model):
         *,
         include_after_date_pivot: bool = False,
     ) -> "Event | None":
+        if self._state.adding:
+            return None
+
         if self.parente_id:
             return None
 
@@ -672,7 +648,8 @@ class Procedure(models.Model):
             default=None,
         )
 
-    def compute_status(self) -> core_enums.ProcedureStatusChoices | None:
+    @property
+    def dynamic_status(self) -> core_enums.ProcedureStatusChoices | None:
         if self.parente_id:
             return None
 
@@ -1607,7 +1584,7 @@ class Commune(Collectivite):
                 p
                 for p in self.principal_and_active_procedures()
                 if not p.is_schema
-                and p.statut
+                and p.dynamic_status
                 in [
                     core_enums.ProcedureStatusChoices.APPROUVE,
                     core_enums.ProcedureStatusChoices.OPPOSABLE,
@@ -1624,7 +1601,7 @@ class Commune(Collectivite):
                 p
                 for p in self.principal_and_active_procedures()
                 if not p.is_schema
-                and p.statut == core_enums.ProcedureStatusChoices.EN_COURS
+                and p.dynamic_status == core_enums.ProcedureStatusChoices.EN_COURS
             ),
             key=lambda p: p.last_impactful_event().date_evenement,
             default=None,

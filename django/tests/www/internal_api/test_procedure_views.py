@@ -99,6 +99,12 @@ class TestProcedureList:
         core_factories.EventFactory(
             procedure=excluded_procedure, event_type__impact=excluded_status
         )
+
+        for procedure in [
+            expected_procedure,
+            excluded_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),
@@ -144,6 +150,14 @@ class TestProcedureList:
             procedure=not_expected_procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
         )
+
+        for procedure in [
+            expected_procedure_one,
+            expected_procedure_two,
+            not_expected_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
+
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),
@@ -203,6 +217,13 @@ class TestProcedureList:
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
             date_evenement=now + timedelta(days=10),
         )
+
+        for procedure in [
+            expected_procedure_one,
+            expected_procedure_two,
+            not_expected_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),

@@ -475,7 +475,6 @@ class ProcedureSerializer(serializers.ModelSerializer):
         read_only=True,
         required=False,
         allow_blank=True,
-        source="statut",
     )
     commentDGD = serializers.CharField(
         read_only=True, required=False, allow_blank=True, source="comment_dgd"
@@ -758,12 +757,12 @@ class ProcedureSerializer(serializers.ModelSerializer):
                 archived=False,
                 project_id=project.pk,
             )
-        instance.save()
         # No events exists at procedure creation, so we force django to not request db for events related data (approvalDate, prescriptionDate)
         models.prefetch_related_objects(
             [instance],
             models.Prefetch("event_set", queryset=Event.objects.none()),
         )
+        instance.save()
         return instance
 
     def validate_collectiviteCode(self, value: str) -> str:  # noqa: N802

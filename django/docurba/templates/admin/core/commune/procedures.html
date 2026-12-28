@@ -35,7 +35,9 @@
                             <td>
                                 <p>{% if procedure.is_opposable %}✅{% endif %}</p>
                             </td>
-                            <td><p>{{ procedure.statut | default_if_none:"" }}</p></td>
+                            <td>
+                                <p>{{ procedure.status | default_if_none:"" }}</p>
+                            </td>
                             <td><p>{{ procedure.date_prescription | default_if_none:"" }}</p></td>
                             <td><p>{{ procedure.date_approbation | default_if_none:"" }}</p></td>
                             <td>

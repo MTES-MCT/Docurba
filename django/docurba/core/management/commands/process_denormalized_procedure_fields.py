@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandParser
 from django.db import models, transaction
 from django.utils import timezone
 
-from docurba.core.models import Commune, Procedure
+from docurba.core.models import Commune, Event, Procedure
 from docurba.utils.slack import send_slack_message
 
 BATCH_SIZE = 2000
@@ -85,7 +85,11 @@ class Command(BaseCommand):
                         queryset=Commune.objects.select_related(
                             "departement", "collectivite_ptr"
                         ),
-                    )
+                    ),
+                    models.Prefetch(
+                        "event_set",
+                        Event.objects.select_related("event_type"),
+                    ),
                 )
                 .defer(None)
                 .select_related("collectivite_porteuse")
