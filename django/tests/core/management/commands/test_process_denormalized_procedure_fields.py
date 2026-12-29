@@ -31,6 +31,8 @@ class TestProcessDenormalizedProcedureFields:
             base_doc_type=core_enums.BaseDocumentType.PLU,
             vaut_PDM=True,
             project=None,
+            status=core_enums.ProcedureStatusChoices.ABANDON,
+            last_impactful_event_date="1234-01-01T02:00:00+02:00",
             **params,
         )
         procedure.save(update_denormalized_fields=False)
@@ -51,7 +53,7 @@ class TestProcessDenormalizedProcedureFields:
         output = capsys.readouterr()
 
         # No procedure to update
-        expected_csv = "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements;dynamic_name;name;dynamic_status;status\n"
+        expected_csv = "procedure_id;dynamic_doc_type;doc_type;dynamic_departements;departements;dynamic_name;name;dynamic_status;status;dynamic_last_impactful_event_date;last_impactful_event_date\n"
         assert expected_csv == output.out
         assert caplog.messages[-1] == "0 inconsistent procedures"
 
@@ -77,8 +79,10 @@ class TestProcessDenormalizedProcedureFields:
             "departements": "",
             "dynamic_name": "Élaboration 1 PLUiM",
             "name": "",
-            "dynamic_status": core_enums.ProcedureStatusChoices.EN_PROJET,
-            "status": "",
+            "dynamic_status": str(core_enums.ProcedureStatusChoices.EN_PROJET),
+            "status": "abandon",
+            "dynamic_last_impactful_event_date": "",
+            "last_impactful_event_date": "1234-01-01 00:00:00+00:00",
         }
 
         # Check by default.
@@ -258,8 +262,10 @@ class TestProcessDenormalizedProcedureFields:
             "departements": "",
             "dynamic_name": "Élaboration 1 PLU",
             "name": "",
-            "dynamic_status": core_enums.ProcedureStatusChoices.EN_PROJET,
+            "dynamic_status": str(core_enums.ProcedureStatusChoices.EN_PROJET),
             "status": "",
+            "dynamic_last_impactful_event_date": "",
+            "last_impactful_event_date": "",
         }
 
         # Check by default.
@@ -289,22 +295,25 @@ class TestProcessDenormalizedProcedureFields:
         procedure = Procedure.objects.get(pk="fb48c069-33c6-4ed2-9db3-054e99ea7981")
         assert procedure.name == "Élaboration 1 PLU"
 
-    def test_inconsistent_status(
+    def test_inconsistent_event_related_denormalized_fields(
         self,
         caplog: pytest.LogCaptureFixture,
         capsys: pytest.LogCaptureFixture,
     ) -> None:
+        now = timezone.now()
         procedure = ProcedureFactory.build(
             id="fb48c069-33c6-4ed2-9db3-054e99ea7981",
             base_doc_type=core_enums.BaseDocumentType.PLU,
             doc_type=core_enums.BaseDocumentType.PLU,
             project=None,
             status=core_enums.ProcedureStatusChoices.OPPOSABLE,
+            last_impactful_event_date="1234-01-01T02:00:00+02:00",
         )
         procedure.save(update_denormalized_fields=False)
         EventFactory(
             procedure=procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+            date_evenement=now,
         )
         expected_csv = {
             "procedure_id": "fb48c069-33c6-4ed2-9db3-054e99ea7981",
@@ -314,8 +323,10 @@ class TestProcessDenormalizedProcedureFields:
             "departements": "",
             "dynamic_name": "Élaboration 1 PLU",
             "name": "",
-            "dynamic_status": "approuve",
-            "status": "opposable",
+            "dynamic_status": str(core_enums.ProcedureStatusChoices.APPROUVE),
+            "status": str(core_enums.ProcedureStatusChoices.OPPOSABLE),
+            "dynamic_last_impactful_event_date": str(now),
+            "last_impactful_event_date": "1234-01-01 00:00:00+00:00",
         }
 
         # Check by default.

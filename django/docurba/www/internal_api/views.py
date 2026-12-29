@@ -318,7 +318,11 @@ class ProcedureViewSet(viewsets.ModelViewSet):
                     .select_related("event_type"),
                 ),
             )
-            .order_by("pk")
+            .order_by(
+                "-status_ranking",
+                models.F("last_impactful_event_date").desc(nulls_last=True),
+                "-last_updated_at",
+            )
         )
 
     def update(self) -> Response:
@@ -367,7 +371,11 @@ class PublicProcedureViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
                     .select_related("event_type"),
                 ),
             )
-            .order_by("pk")
+            .order_by(
+                "-status_ranking",
+                models.F("last_impactful_event_date").desc(nulls_last=True),
+                "-last_updated_at",
+            )
         )
 
 

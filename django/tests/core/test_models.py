@@ -877,11 +877,57 @@ class TestProcedureDenormalizedFields:
             == "Élaboration 1 PLU Syndicat mixte d'équipement de la commune de Beaucaire"
         )
 
-    def test_update_on_save__status(self) -> None:
-        procedure = ProcedureFactory.build(for_snapshot=True, status=None, project=None)
+    def test_update_on_save__event_related_denormalized_fields(self) -> None:
+        now = timezone.now()
+        procedure = ProcedureFactory()
+        EventFactory(
+            procedure=procedure,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+            date_evenement=now,
+        )
         procedure.save()
         procedure.refresh_from_db()
-        assert procedure.status == core_enums.ProcedureStatusChoices.EN_PROJET
+        assert procedure.status == core_enums.ProcedureStatusChoices.EN_COURS
+        assert procedure.status_ranking == 3
+        assert procedure.last_impactful_event_date == now
+
+    def test_status_ranking(
+        self, django_assert_num_queries: DjangoAssertNumQueries
+    ) -> None:
+        caduc_event = EventFactory(
+            event_type__impact=core_enums.ProcedureStatusChoices.CADUC
+        )
+        events = [
+            EventFactory(
+                event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE
+            ),
+            EventFactory(event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS),
+            caduc_event,
+            EventFactory(),  # EN_PROJET
+            EventFactory(event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE),
+            EventFactory(procedure__parente=caduc_event.procedure),
+        ]
+
+        for event in events:
+            event.procedure.update_denormalized_fields(save=True)
+
+        with django_assert_num_queries(1):
+            procedures = list(
+                core_models.Procedure.objects.all().order_by("-status_ranking")
+            )
+
+        assert procedures[0].status == core_enums.ProcedureStatusChoices.OPPOSABLE
+        assert procedures[0].status_ranking == 5
+        assert procedures[1].status == core_enums.ProcedureStatusChoices.APPROUVE
+        assert procedures[1].status_ranking == 4
+        assert procedures[2].status == core_enums.ProcedureStatusChoices.EN_COURS
+        assert procedures[2].status_ranking == 3
+        assert procedures[3].status == core_enums.ProcedureStatusChoices.EN_PROJET
+        assert procedures[3].status_ranking == 2
+        assert procedures[4].status == core_enums.ProcedureStatusChoices.CADUC
+        assert procedures[4].status_ranking == 1
+        assert procedures[5].status is None
+        assert procedures[5].status_ranking == 0
 
 
 class TestProcedureDates:

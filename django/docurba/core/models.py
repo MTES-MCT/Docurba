@@ -203,6 +203,7 @@ class Procedure(models.Model):
         "dynamic_current_perimetre": "current_perimetre",
         "dynamic_name": "name",
         "dynamic_status": "status",
+        "dynamic_last_impactful_event_date": "last_impactful_event_date",
     }
     id = models.UUIDField(primary_key=True, db_default=RandomUUID())
     test = models.BooleanField(db_default=False)
@@ -346,9 +347,42 @@ class Procedure(models.Model):
         null=True,
     )
 
-    # Denormalized information of self.dynamic_status
+    # Event related Denormalized information
     status = models.CharField(  # noqa: DJ001
         choices=core_enums.ProcedureStatusChoices, blank=True, null=True
+    )
+    status_ranking = models.GeneratedField(
+        expression=models.Case(
+            models.When(
+                status=core_enums.ProcedureStatusChoices.OPPOSABLE,
+                then=models.Value(5),
+            ),
+            models.When(
+                status=core_enums.ProcedureStatusChoices.APPROUVE,
+                then=models.Value(4),
+            ),
+            models.When(
+                status=core_enums.ProcedureStatusChoices.EN_COURS,
+                then=models.Value(3),
+            ),
+            models.When(
+                status=core_enums.ProcedureStatusChoices.EN_PROJET,
+                then=models.Value(2),
+            ),
+            models.When(
+                status__isnull=True,
+                then=models.Value(0),
+            ),
+            default=models.Value(1),
+        ),
+        output_field=models.IntegerField(),
+        db_persist=True,
+        verbose_name="rang du status",
+    )
+    last_impactful_event_date = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name="date du dernier évènement impactant",
     )
 
     INITIAL_STATUS = core_enums.ProcedureStatusChoices.EN_PROJET
@@ -397,6 +431,13 @@ class Procedure(models.Model):
                     "created_at",
                 ],
                 name="idx_procedures_is_principale_doc_type_created_at",
+            ),
+            models.Index(
+                fields=[
+                    "status_ranking",
+                    "last_impactful_event_date",
+                ],
+                name="idx_procedures_ranking",
             ),
         )
 
@@ -593,7 +634,7 @@ class Procedure(models.Model):
         events = (
             event
             for event in self.event_set.all()
-            if event.date_evenement <= self.date_pivot
+            if event.is_relevant and event.date_evenement <= self.date_pivot
         )
         return max(
             events,
@@ -668,6 +709,12 @@ class Procedure(models.Model):
             category, include_after_date_pivot=include_after_date_pivot
         )
         return last_event.date_evenement if last_event else None
+
+    @property
+    def dynamic_last_impactful_event_date(self) -> datetime | None:
+        if event := self.last_impactful_event():
+            return event.date_evenement
+        return None
 
     @property
     def date_approbation(self) -> datetime | None:

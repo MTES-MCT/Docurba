@@ -48,7 +48,7 @@
       'zoneName': 'Aigaliers',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-22T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '30002',
@@ -62,7 +62,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-22T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-444444444444',
@@ -94,7 +94,7 @@
       'zoneName': 'Aigremont',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -108,7 +108,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
@@ -198,7 +198,7 @@
 # name: TestProcedureList.test_filter_collectivites_porteuses[one_collectivite_porteuse_siren]
   list([
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -212,7 +212,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
@@ -294,7 +294,7 @@
       'zoneName': 'Aigaliers',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -308,7 +308,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
@@ -390,7 +390,7 @@
       'zoneName': 'Bellegarde',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-22T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -404,7 +404,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-22T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-333333333333',
@@ -436,7 +436,7 @@
       'zoneName': 'Fourques',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -450,7 +450,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
@@ -490,7 +490,7 @@
 # name: TestProcedureList.test_filter_communes_perimetre[one_commune]
   list([
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -504,7 +504,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
@@ -586,7 +586,7 @@
       'zoneName': 'Bellegarde',
     }),
     dict({
-      'LastUpdatedAt': '2026-11-23T01:00:00+01:00',
+      'LastUpdatedAt': '2026-11-21T01:00:00+01:00',
       'approvalDate': None,
       'collectivite_porteuse': dict({
         'codeInsee': '',
@@ -600,7 +600,7 @@
       'comment': None,
       'commentDGD': None,
       'commentFromSudocuh': '',
-      'createdAt': '2026-11-23T01:00:00+01:00',
+      'createdAt': '2026-11-21T01:00:00+01:00',
       'docType': 'PLU',
       'fromSudocuhID': None,
       'id': '1cd65b57-7027-4aa5-8d19-5e1baf8d6f09',
