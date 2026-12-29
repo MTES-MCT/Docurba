@@ -216,7 +216,9 @@ def can_profile_edit_event(profile: Profile, event: Event) -> bool:
     if event.is_sudocuh:
         return False
     return bool(
-        profile.user_id == event.profile_id or profile.side == ProfileSideType.ETAT
+        profile.user_id == event.profile_id
+        or profile.side == ProfileSideType.ETAT
+        or profile.is_admin
     )
 
 
