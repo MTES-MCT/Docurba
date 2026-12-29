@@ -124,20 +124,19 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance: core_models.Event) -> None:
         instance.archive(archived_by=self.request.user.profile)
         instance.save()
-        self._synchronize_status(instance.procedure)
+        self._synchronize_procedure(instance.procedure)
 
     def perform_create(self, serializer: core_serializers.EventSerializer) -> None:
         serializer.save(
             profile=self.request.user.profile, created_by=self.request.user.profile
         )
-        self._synchronize_status(serializer.validated_data["procedure"])
+        self._synchronize_procedure(serializer.validated_data["procedure"])
 
     def perform_update(self, serializer: core_serializers.EventSerializer) -> None:
         serializer.save(profile=self.request.user.profile)
-        self._synchronize_status(serializer.instance.procedure)
+        self._synchronize_procedure(serializer.instance.procedure)
 
-    def _synchronize_status(self, procedure: core_models.Procedure) -> None:
-        # See Procedure.compute_status
+    def _synchronize_procedure(self, procedure: core_models.Procedure) -> None:
         models.prefetch_related_objects(
             [procedure],
             models.Prefetch(
@@ -146,16 +145,23 @@ class EventViewSet(viewsets.ModelViewSet):
                     date_pivot=procedure.date_pivot
                 ),
             ),
+            models.Prefetch(
+                "perimetre",
+                core_models.Commune.objects.select_related(
+                    "departement",
+                ),
+            ),
         )
         old_status = procedure.status
-        new_status = procedure.compute_status()
-        if new_status == old_status:
+        procedure.save()
+
+        if procedure.dynamic_status == old_status:
             return
 
-        procedure.status = new_status
-        procedure.save(update_fields=["status"], update_denormalized_fields=False)
-
-        if core_enums.ProcedureStatusChoices.OPPOSABLE in [old_status, new_status]:
+        if core_enums.ProcedureStatusChoices.OPPOSABLE in [
+            old_status,
+            procedure.dynamic_status,
+        ]:
             self._sync_commune_procedure_opposability(procedure)
 
     def _sync_commune_procedure_opposability(
@@ -312,7 +318,11 @@ class ProcedureViewSet(viewsets.ModelViewSet):
                     .select_related("event_type"),
                 ),
             )
-            .order_by("pk")
+            .order_by(
+                "-status_ranking",
+                models.F("last_impactful_event_date").desc(nulls_last=True),
+                "-last_updated_at",
+            )
         )
 
     def update(self) -> Response:
@@ -361,7 +371,11 @@ class PublicProcedureViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
                     .select_related("event_type"),
                 ),
             )
-            .order_by("pk")
+            .order_by(
+                "-status_ranking",
+                models.F("last_impactful_event_date").desc(nulls_last=True),
+                "-last_updated_at",
+            )
         )
 
 

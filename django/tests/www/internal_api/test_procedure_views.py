@@ -99,6 +99,12 @@ class TestProcedureList:
         core_factories.EventFactory(
             procedure=excluded_procedure, event_type__impact=excluded_status
         )
+
+        for procedure in [
+            expected_procedure,
+            excluded_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),
@@ -144,6 +150,14 @@ class TestProcedureList:
             procedure=not_expected_procedure,
             event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
         )
+
+        for procedure in [
+            expected_procedure_one,
+            expected_procedure_two,
+            not_expected_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
+
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),
@@ -203,6 +217,13 @@ class TestProcedureList:
             event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
             date_evenement=now + timedelta(days=10),
         )
+
+        for procedure in [
+            expected_procedure_one,
+            expected_procedure_two,
+            not_expected_procedure,
+        ]:
+            procedure.update_denormalized_fields(save=True)
         with (
             api_client_with_auth(logged_in_profile) as api_client,
             django_assert_num_queries(BASE_QUERIES),
@@ -306,8 +327,8 @@ class TestProcedureList:
             collectivite_porteuse=collectivite,
             numero="1",
             for_snapshot=True,
-            created_at=timezone.now(),
-            last_updated_at=timezone.now(),
+            created_at=timezone.now() - timedelta(days=2),
+            last_updated_at=timezone.now() - timedelta(days=2),
         )
         collectivite_with_code_insee = core_factories.CommuneFactory(
             departement__code_insee="30",
@@ -339,8 +360,8 @@ class TestProcedureList:
                 id=uuid.UUID("1cd65b57-7027-4aa5-8d19-555555555555")
             ),
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            created_at=timezone.now(),
-            last_updated_at=timezone.now(),
+            created_at=timezone.now() - timedelta(days=1),
+            last_updated_at=timezone.now() - timedelta(days=1),
         )
         with api_client_with_auth(logged_in_profile) as api_client:
             response = api_client.get(
@@ -387,8 +408,8 @@ class TestProcedureList:
             collectivite_porteuse=collectivite,
             numero="1",
             for_snapshot=True,
-            created_at=timezone.now(),
-            last_updated_at=timezone.now(),
+            created_at=timezone.now() - timedelta(days=2),
+            last_updated_at=timezone.now() - timedelta(days=2),
         )
         core_factories.ProcedureFactory(
             pk=uuid.UUID("1cd65b57-7027-4aa5-8d19-222222222222"),
@@ -409,8 +430,8 @@ class TestProcedureList:
             numero="1",
             project=procedure.project,
             base_doc_type=core_enums.BaseDocumentType.PLU,
-            created_at=timezone.now(),
-            last_updated_at=timezone.now(),
+            created_at=timezone.now() - timedelta(days=1),
+            last_updated_at=timezone.now() - timedelta(days=1),
         )
         with api_client_with_auth(logged_in_profile) as api_client:
             response = api_client.get(
@@ -720,11 +741,13 @@ class TestProcedureList:
         profile = ProfileFactory(
             with_jurisdiction_for_snapshot=True, verified=True, is_admin=True
         )
+        now = timezone.now()
         procedure = core_factories.ProcedureFactory(
             id=uuid.UUID("11111111-7027-4aa5-8d19-5e1baf8d6f09"),
             with_perimetre=True,
             with_perimetre__matching_profile_jurisdiction=True,
             with_perimetre__profile_jurisdiction=profile,
+            last_updated_at=now,
         )
         other_procedure = core_factories.ProcedureFactory(
             id=uuid.UUID("22222222-7027-4aa5-8d19-5e1baf8d6f09"),
@@ -732,6 +755,7 @@ class TestProcedureList:
             with_perimetre__list=[
                 core_factories.CommuneFactory(code_insee="13001")
             ],  # other departement
+            last_updated_at=now - timedelta(days=1),
         )
         with (
             api_client_with_auth(profile) as api_client,
@@ -754,11 +778,13 @@ class TestProcedureList:
             departements=["30", "13"],
             departement__code_insee="30",
         )
+        now = timezone.now()
         procedure = core_factories.ProcedureFactory(
             id=uuid.UUID("11111111-7027-4aa5-8d19-5e1baf8d6f09"),
             with_perimetre=True,
             with_perimetre__matching_profile_jurisdiction=True,
             with_perimetre__profile_jurisdiction=profile,
+            last_updated_at=now,
         )
         other_procedure = core_factories.ProcedureFactory(
             id=uuid.UUID("22222222-7027-4aa5-8d19-5e1baf8d6f09"),
@@ -766,6 +792,7 @@ class TestProcedureList:
             with_perimetre__list=[
                 core_factories.CommuneFactory(code_insee="13001")
             ],  # other departement
+            last_updated_at=now - timedelta(days=1),
         )
         core_factories.ProcedureFactory(
             with_perimetre=True,
@@ -1152,6 +1179,131 @@ class TestProcedureList:
         assert response.status_code == 200
         assert response.json()["count"] == 1
         assert response.json()["results"][0]["id"] == str(procedure.pk)
+
+    def test_sort_order(
+        self,
+        api_client_with_auth: SupabaseApiTestClient,
+    ) -> None:
+        collectivite, communes, logged_in_profile = (
+            self._create_collectivite_perimetre_profile()
+        )
+        now = timezone.now()
+
+        procedure_approuvee = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=procedure_approuvee,
+            event_type__impact=core_enums.ProcedureStatusChoices.APPROUVE,
+        )
+
+        procedure_en_cours = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=procedure_en_cours,
+            event_type__impact=core_enums.ProcedureStatusChoices.EN_COURS,
+        )
+
+        procedure_en_projet = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+
+        procedure_abandonnee = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            last_updated_at=now - timedelta(days=1),
+        )
+        core_factories.EventFactory(
+            procedure=procedure_abandonnee,
+            event_type__impact=core_enums.ProcedureStatusChoices.ABANDON,
+            date_evenement=now,
+        )
+
+        procedure_opposable = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+        )
+        core_factories.EventFactory(
+            procedure=procedure_opposable,
+            event_type__impact=core_enums.ProcedureStatusChoices.OPPOSABLE,
+        )
+
+        procedure_caduc_old = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            last_updated_at=now - timedelta(days=1),
+        )
+        core_factories.EventFactory(
+            procedure=procedure_caduc_old,
+            event_type__impact=core_enums.ProcedureStatusChoices.CADUC,
+            date_evenement=now - timedelta(days=2),
+        )
+
+        procedure_caduc = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            last_updated_at=now,
+        )
+        core_factories.EventFactory(
+            procedure=procedure_caduc,
+            event_type__impact=core_enums.ProcedureStatusChoices.CADUC,
+            date_evenement=now - timedelta(days=2),
+        )
+
+        procedure_secondary = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            last_updated_at=now,
+            parente=procedure_en_projet,
+        )
+        procedure_secondary_old = core_factories.ProcedureFactory(
+            collectivite_porteuse=collectivite,
+            with_perimetre=True,
+            with_perimetre__list=communes,
+            last_updated_at=now - timedelta(days=1),
+            parente=procedure_en_projet,
+        )
+
+        for procedure in [
+            procedure_opposable,
+            procedure_approuvee,
+            procedure_en_cours,
+            procedure_en_projet,
+            procedure_abandonnee,
+            procedure_caduc,
+            procedure_caduc_old,
+            procedure_secondary,
+            procedure_secondary_old,
+        ]:
+            procedure.update_denormalized_fields(save=True)
+
+        with (
+            api_client_with_auth(logged_in_profile) as api_client,
+        ):
+            response = api_client.get(f"{self.url}")
+        assert response.status_code == 200
+        assert response.json()["count"] == 9
+        assert response.json()["results"][0]["id"] == str(procedure_opposable.pk)
+        assert response.json()["results"][1]["id"] == str(procedure_approuvee.pk)
+        assert response.json()["results"][2]["id"] == str(procedure_en_cours.pk)
+        assert response.json()["results"][3]["id"] == str(procedure_en_projet.pk)
+        assert response.json()["results"][4]["id"] == str(procedure_abandonnee.pk)
+        assert response.json()["results"][5]["id"] == str(procedure_caduc.pk)
+        assert response.json()["results"][6]["id"] == str(procedure_caduc_old.pk)
+        assert response.json()["results"][7]["id"] == str(procedure_secondary.pk)
+        assert response.json()["results"][8]["id"] == str(procedure_secondary_old.pk)
 
 
 @pytest.mark.django_db

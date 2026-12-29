@@ -147,7 +147,10 @@ class TestSynchronizeProcedureStatus:
         assert secondaire.status is None
 
     def test_differing_status_exported_and_updated_with_wet_run(self) -> None:
-        outdated_procedure = ProcedureFactory(status=ProcedureStatusChoices.OPPOSABLE)
+        outdated_procedure = ProcedureFactory()
+        Procedure.objects.filter(id=outdated_procedure.id).update(
+            status=ProcedureStatusChoices.OPPOSABLE
+        )
         EventFactory(
             procedure=outdated_procedure,
             event_type__impact=ProcedureStatusChoices.ANNULE,
@@ -203,7 +206,10 @@ class TestSynchronizeProcedureStatus:
         assert secondaire.status is None
 
     def test_future_event_not_taken_into_account(self) -> None:
-        procedure = ProcedureFactory(status=ProcedureStatusChoices.EN_COURS)
+        procedure = ProcedureFactory()
+        Procedure.objects.filter(id=procedure.id).update(
+            status=ProcedureStatusChoices.EN_COURS
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -232,7 +238,10 @@ class TestSynchronizeProcedureStatus:
     def test_future_event_is_taken_into_account_with_posterior_future_date_pivot(
         self,
     ) -> None:
-        procedure = ProcedureFactory(status=ProcedureStatusChoices.EN_COURS)
+        procedure = ProcedureFactory()
+        Procedure.objects.filter(id=procedure.id).update(
+            status=ProcedureStatusChoices.EN_COURS
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
@@ -273,7 +282,10 @@ class TestSynchronizeProcedureStatus:
         self,
     ) -> None:
         now = timezone.now()
-        procedure = ProcedureFactory(status=ProcedureStatusChoices.EN_COURS)
+        procedure = ProcedureFactory()
+        Procedure.objects.filter(id=procedure.id).update(
+            status=ProcedureStatusChoices.EN_COURS
+        )
         EventFactory(
             procedure=procedure,
             event_type__impact=ProcedureStatusChoices.OPPOSABLE,
