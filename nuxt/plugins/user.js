@@ -161,6 +161,9 @@ export default async ({ $axios, $supabase, app }, inject) => {
             router: app.router,
             user
           })
+        } else if (event === 'TOKEN_REFRESHED') {
+          user.supabase_access_token = session.access_token
+          user.supabase_refresh_token = session.refresh_token
         }
 
         currentSession = session
