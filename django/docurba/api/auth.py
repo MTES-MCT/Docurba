@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest
 from rest_framework import authentication, exceptions
-from supabase import Client
+from supabase import Client, ClientOptions
 from supabase.httpx import create_client
 from supabase_auth.errors import (
     AuthApiError,
@@ -20,6 +20,7 @@ class SupabaseClient:
         self.client = create_client(
             settings.SUPABASE_URL,
             settings.SUPABASE_ANON_KEY,
+            options=ClientOptions(auto_refresh_token=False),
         )
 
 
