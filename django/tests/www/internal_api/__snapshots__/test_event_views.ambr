@@ -187,6 +187,10 @@
     }),
   ])
 # ---
+# name: TestEventAPI.test_event_api_list[filter_procedure_excluded_by_departement]
+  list([
+  ])
+# ---
 # name: TestEventAPI.test_event_api_list[no_filter]
   list([
     dict({

@@ -113,13 +113,32 @@ class PublicEventViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
 class EventViewSet(viewsets.ModelViewSet):
     """Evenements en base."""
 
-    queryset = core_models.Event.full_objects.exclude_archived().select_related(
-        "event_type", "profile"
-    )
     serializer_class = core_serializers.EventSerializer
     filterset_class = custom_filters.EventFilter
     authentication_classes = [SupabaseAuthentication]  # noqa: RUF012
     permission_classes = [IsVerified]  # noqa: RUF012
+
+    def get_queryset(self):  # noqa: ANN201
+        events_qs = core_models.Event.full_objects.exclude_archived().select_related(
+            "event_type", "profile"
+        )
+        if not self.request.user.profile.is_admin:
+            # Same user access control as ProcedureViewSet.get_queryset:
+            # only expose events attached to a procedure whose perimetre
+            # contains at least one commune from the user's departements.
+            departements = [self.request.user.profile.departement.code_insee]
+            if self.request.user.profile.departements:
+                departements.extend(self.request.user.profile.departements)
+            departements = list(set(departements))
+            events_qs = events_qs.filter(
+                models.Exists(
+                    core_models.CommuneProcedure.objects.filter(
+                        procedure=models.OuterRef("procedure"),
+                        commune__departement__code_insee__in=departements,
+                    )
+                )
+            )
+        return events_qs
 
     def perform_destroy(self, instance: core_models.Event) -> None:
         instance.archive(archived_by=self.request.user.profile)
