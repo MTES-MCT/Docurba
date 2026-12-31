@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from sendgrid_backend.mail import HTTPError
 
 from docurba.api.auth import SupabaseAuthentication
-from docurba.api.permissions import IsVerified
+from docurba.api.permissions import IsVerified, is_verified
 from docurba.core import enums as core_enums
 from docurba.core import models as core_models
 from docurba.users import models as users_models
@@ -102,24 +102,39 @@ class EventTypeViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
     filterset_class = custom_filters.EventTypeFilter
 
 
+def event_queryset_filtered_for_user(
+    user: users_models.User,
+) -> core_models.EventQuerySet:
+    queryset = (
+        core_models.Event.full_objects.exclude_archived()
+        .exclude(date_evenement=None)
+        .select_related("event_type")
+    )
+    if not is_verified(user):
+        return queryset.filter_public()
+    return queryset.select_related("profile")
+
+
 class PublicEventViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
     """Vue publique des évenements en base."""
 
-    queryset = core_models.Event.full_objects.exclude_archived().filter_public()
     serializer_class = core_serializers.PublicEventSerializer
     filterset_class = custom_filters.EventFilter
+
+    def get_queryset(self) -> core_models.EventQuerySet:
+        return event_queryset_filtered_for_user(self.request.user)
 
 
 class EventViewSet(viewsets.ModelViewSet):
     """Evenements en base."""
 
-    queryset = core_models.Event.full_objects.exclude_archived().select_related(
-        "event_type", "profile"
-    )
     serializer_class = core_serializers.EventSerializer
     filterset_class = custom_filters.EventFilter
     authentication_classes = [SupabaseAuthentication]  # noqa: RUF012
     permission_classes = [IsVerified]  # noqa: RUF012
+
+    def get_queryset(self) -> core_models.EventQuerySet:
+        return event_queryset_filtered_for_user(self.request.user)
 
     def perform_destroy(self, instance: core_models.Event) -> None:
         instance.archive(archived_by=self.request.user.profile)
@@ -306,10 +321,7 @@ class ProcedureViewSet(viewsets.ModelViewSet):
                     .order_by("code_insee"),
                 ),
                 models.Prefetch(
-                    "event_set",
-                    core_models.Event.objects.exclude_archived()
-                    .exclude(date_evenement=None)
-                    .select_related("event_type"),
+                    "event_set", event_queryset_filtered_for_user(self.request.user)
                 ),
             )
             .order_by("pk")
@@ -354,11 +366,7 @@ class PublicProcedureViewSet(PublicAPIView, viewsets.ReadOnlyModelViewSet):
                     .order_by("code_insee"),
                 ),
                 models.Prefetch(
-                    "event_set",
-                    core_models.Event.objects.exclude_archived()
-                    .filter_public()
-                    .exclude(date_evenement=None)
-                    .select_related("event_type"),
+                    "event_set", event_queryset_filtered_for_user(self.request.user)
                 ),
             )
             .order_by("pk")
